@@ -48,7 +48,9 @@ import kotlin.time.Duration
 fun <T> ArtCarousel(
 	title: String,
 	items: ImmutableList<T>,
+	key: (T) -> Any,
 	destination: NavKey? = null,
+	contentType: (T) -> Any? = { "art_carousel_item" },
 	content: @Composable (item: T) -> Unit
 ) {
 	val backStack = LocalNavStack.current
@@ -88,7 +90,11 @@ fun <T> ArtCarousel(
 				horizontalArrangement = Arrangement.spacedBy(12.dp),
 				contentPadding = PaddingValues(horizontal = 16.dp)
 			) {
-				items(items) { item ->
+				items(
+					items = items,
+					key = key,
+					contentType = contentType
+				) { item ->
 					content(item)
 				}
 			}
@@ -129,6 +135,7 @@ fun ArtCarouselItem(
 		CoverArt(
 			coverArtId = coverArtId,
 			contentDescription = contentDescription,
+			requestSize = 512,
 			interactionSource = interactionSource,
 			modifier = Modifier.fillMaxWidth()
 		)

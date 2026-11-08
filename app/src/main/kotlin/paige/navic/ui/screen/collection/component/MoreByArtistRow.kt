@@ -55,7 +55,8 @@ fun LazyListScope.collectionDetailScreenMoreByArtistRow(
 
 		ArtCarousel(
 			title = stringResource(R.string.title_more_by_artist, artistName),
-			items = artistAlbums.sortedByDescending { it.playCount }.toImmutableList()
+			items = artistAlbums.sortedByDescending { it.playCount }.toImmutableList(),
+			key = { it.id }
 		) { album ->
 			val downloadStatus by downloadManager
 				.getCollectionDownloadStatus(album.songs.map { it.id })

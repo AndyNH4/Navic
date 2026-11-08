@@ -80,6 +80,7 @@ fun SongListScreen(
 	val starred by viewModel.starred.collectAsStateWithLifecycle()
 	val selectedSongRating by viewModel.selectedSongRating.collectAsStateWithLifecycle()
 	val allDownloads by viewModel.allDownloads.collectAsStateWithLifecycle()
+	val downloadsBySongId = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 
 	var shareId by remember { mutableStateOf<String?>(null) }
 	var shareExpiry by remember { mutableStateOf<Duration?>(null) }
@@ -182,7 +183,7 @@ fun SongListScreen(
 					},
 					onSetRating = { viewModel.rateSelectedSong(it) },
 					onDownload = { viewModel.downloadSong(it) },
-					allDownloads = allDownloads,
+					downloadsBySongId = downloadsBySongId,
 					onCancelDownload = { viewModel.cancelDownload(it.id) },
 					onDeleteDownload = { viewModel.deleteDownload(it.id) }
 				)

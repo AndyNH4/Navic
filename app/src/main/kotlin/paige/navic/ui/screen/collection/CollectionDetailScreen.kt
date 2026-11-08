@@ -103,6 +103,7 @@ fun CollectionDetailScreen(
 	val selectedAlbumRating by viewModel.selectedAlbumRating.collectAsStateWithLifecycle()
 	val otherAlbums by viewModel.otherAlbums.collectAsState()
 	val allDownloads by viewModel.allDownloads.collectAsState()
+	val downloadsBySongId = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 	val downloadStatus by viewModel.collectionDownloadStatus()
 		.collectAsState(DownloadStatus.NOT_DOWNLOADED)
 
@@ -244,8 +245,12 @@ fun CollectionDetailScreen(
 										}
 									}
 								}
-								itemsIndexed(group.value) { index, song ->
-									val download = allDownloads.find { it.songId == song.id }
+								itemsIndexed(
+									items = group.value,
+									key = { _, song -> song.id },
+									contentType = { _, _ -> "song" }
+								) { index, song ->
+									val download = downloadsBySongId[song.id]
 									Box {
 										CollectionDetailScreenSongRow(
 											song = song,
@@ -298,8 +303,11 @@ fun CollectionDetailScreen(
 							}
 						}
 					} else {
-						itemsIndexed(collection.songs) { index, song ->
-							val download = allDownloads.find { it.songId == song.id }
+						itemsIndexed(
+							items = collection.songs,
+							contentType = { _, _ -> "song" }
+						) { index, song ->
+							val download = downloadsBySongId[song.id]
 							Box {
 								CollectionDetailScreenSongRow(
 									song = song,

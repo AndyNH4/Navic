@@ -49,7 +49,7 @@ fun GenreDetailScreenContent(
 	selectedSong: DomainSong?,
 	selectedSongIsStarred: Boolean,
 	selectedSongRating: Int,
-	allDownloads: ImmutableList<DownloadEntity>,
+	downloadsBySongId: Map<String, DownloadEntity>,
 	onSelectSong: (DomainSong) -> Unit,
 	onClearSongSelection: () -> Unit,
 	onAddSongStar: () -> Unit,
@@ -105,8 +105,12 @@ fun GenreDetailScreenContent(
 				flingBehavior = rememberSnapFlingBehavior(lazyGridState = gridState),
 				modifier = Modifier.fillMaxWidth().height(gridHeight)
 			) {
-				itemsIndexed(songs) { index, song ->
-					val download = allDownloads.find { it.songId == song.id }
+				itemsIndexed(
+					items = songs,
+					key = { _, song -> song.id },
+					contentType = { _, _ -> "song" }
+				) { index, song ->
+					val download = downloadsBySongId[song.id]
 					SongRow(
 						song = song,
 						selected = selectedSong == song,

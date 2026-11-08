@@ -22,7 +22,7 @@ fun LazyListScope.songListScreenContent(
 	selectedSong: DomainSong?,
 	selectedSongIsStarred: Boolean,
 	selectedSongRating: Int,
-	allDownloads: List<DownloadEntity>,
+	downloadsBySongId: Map<String, DownloadEntity>,
 	onUpdateSelection: (DomainSong) -> Unit,
 	onClearSelection: () -> Unit,
 	onSetShareId: (String) -> Unit,
@@ -37,8 +37,12 @@ fun LazyListScope.songListScreenContent(
 ) {
 	val data = state.data.orEmpty()
 	if (data.isNotEmpty()) {
-		items(data) { song ->
-			val download = allDownloads.find { it.songId == song.id }
+		items(
+			items = data,
+			key = { it.id },
+			contentType = { "song" }
+		) { song ->
+			val download = downloadsBySongId[song.id]
 			SongListScreenItem(
 				modifier = Modifier.animateItem(),
 				song = song,

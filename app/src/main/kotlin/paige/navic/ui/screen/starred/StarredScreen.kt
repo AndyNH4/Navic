@@ -71,6 +71,7 @@ fun StarredScreen() {
 	val selectedSongIsStarred by songsViewModel.starred.collectAsStateWithLifecycle()
 	val selectedSongRating by songsViewModel.selectedSongRating.collectAsStateWithLifecycle()
 	val allDownloads by songsViewModel.allDownloads.collectAsStateWithLifecycle()
+	val downloadsBySongId = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 	val songsSorting by songsViewModel.selectedSorting.collectAsStateWithLifecycle()
 	val songsReversed by songsViewModel.selectedReversed.collectAsStateWithLifecycle()
 
@@ -197,7 +198,7 @@ fun StarredScreen() {
 
 				songsState = songsState,
 				selectedSong = selectedSong,
-				allDownloads = allDownloads,
+				downloadsBySongId = downloadsBySongId,
 				onPlaySong = { index ->
 					player.playNow(songsState.data.orEmpty(), index)
 				},

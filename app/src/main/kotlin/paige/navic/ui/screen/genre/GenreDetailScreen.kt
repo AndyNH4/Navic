@@ -70,6 +70,7 @@ fun GenreDetailScreen(
 	val selectedAlbumRating by albumsViewModel.rating.collectAsStateWithLifecycle()
 
 	val allDownloads by songsViewModel.allDownloads.collectAsStateWithLifecycle()
+	val downloadsBySongId = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 	val isOnline by songsViewModel.isOnline.collectAsStateWithLifecycle()
 
 	var shareId by rememberSaveable { mutableStateOf<String?>(null) }
@@ -110,7 +111,7 @@ fun GenreDetailScreen(
 				selectedSong = selectedSong,
 				selectedSongIsStarred = selectedSongIsStarred,
 				selectedSongRating = selectedSongRating,
-				allDownloads = allDownloads,
+				downloadsBySongId = downloadsBySongId,
 				onSelectSong = { songsViewModel.selectSong(it) },
 				onClearSongSelection = { songsViewModel.clearSelection() },
 				onAddSongStar = { songsViewModel.starSong(true) },

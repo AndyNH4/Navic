@@ -133,6 +133,7 @@ fun ArtistDetailScreen(
 	val mergeCandidates by viewModel.mergeCandidates.collectAsStateWithLifecycle()
 	val isOnline by viewModel.isOnline.collectAsStateWithLifecycle()
 	val allDownloads by viewModel.allDownloads.collectAsStateWithLifecycle()
+	val downloadsBySongId = remember(allDownloads) { allDownloads.associateBy { it.songId } }
 	val downloadStatus by viewModel.collectionDownloadStatus()
 		.collectAsState(DownloadStatus.NOT_DOWNLOADED)
 
@@ -366,9 +367,13 @@ fun ArtistDetailScreen(
 												),
 												modifier = Modifier.fillMaxWidth().height(250.dp)
 											) {
-												itemsIndexed(songs) { index, song ->
+												itemsIndexed(
+												items = songs,
+												key = { _, song -> song.id },
+												contentType = { _, _ -> "song" }
+											) { index, song ->
 													val download =
-														allDownloads.find { it.songId == song.id }
+														downloadsBySongId[song.id]
 													SongRow(
 														modifier = Modifier.weight(1f),
 														song = song,
@@ -521,7 +526,8 @@ fun ArtistDetailScreen(
 								if (state.similarArtists.isEmpty()) return@Column
 								ArtCarousel(
 									stringResource(R.string.title_similar_artists),
-									state.similarArtists.toImmutableList()
+									state.similarArtists.toImmutableList(),
+									{ it.id }
 								) { artist ->
 									ArtCarouselItem(
 										coverArtId = artist.coverArtId,

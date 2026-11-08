@@ -63,7 +63,7 @@ fun StarredScreenContent(
 	selectedSong: DomainSong?,
 	selectedSongIsStarred: Boolean,
 	selectedSongRating: Int,
-	allDownloads: ImmutableList<DownloadEntity>,
+	downloadsBySongId: Map<String, DownloadEntity>,
 	onSelectSong: (DomainSong) -> Unit,
 	onClearSongSelection: () -> Unit,
 	onAddSongStar: () -> Unit,
@@ -185,9 +185,10 @@ fun StarredScreenContent(
 							}
 							itemsIndexed(
 								items = songs,
-								key = { _, song -> song.id }
+								key = { _, song -> song.id },
+								contentType = { _, _ -> "song" }
 							) { index, song ->
-								val download = allDownloads.find { it.songId == song.id }
+								val download = downloadsBySongId[song.id]
 								StarredScreenSongRow(
 									song = song,
 									selected = selectedSong == song,

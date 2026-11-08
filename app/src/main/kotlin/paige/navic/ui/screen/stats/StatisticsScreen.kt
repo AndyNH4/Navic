@@ -412,7 +412,8 @@ fun StatisticsScreen(
 						item(span = { GridItemSpan(maxLineSpan) }) {
 							ArtCarousel(
 								title = stringResource(R.string.title_top_albums),
-								items = topAlbums.toImmutableList()
+								items = topAlbums.toImmutableList(),
+								key = { it.albumId }
 							) { album ->
 								ArtCarouselItem(
 									coverArtId = album.coverArtId,
@@ -431,7 +432,8 @@ fun StatisticsScreen(
 						item(span = { GridItemSpan(maxLineSpan) }) {
 							ArtCarousel(
 								title = stringResource(R.string.title_top_songs),
-								items = topSongs.toImmutableList()
+								items = topSongs.toImmutableList(),
+								key = { it.songId }
 							) { song ->
 								ArtCarouselItem(
 									coverArtId = song.coverArtId,
