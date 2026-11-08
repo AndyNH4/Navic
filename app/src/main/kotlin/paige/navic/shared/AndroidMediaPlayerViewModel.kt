@@ -115,7 +115,7 @@ class AndroidMediaPlayerViewModel(
 				}
 
 				override fun onIsPlayingChanged(isPlaying: Boolean) {
-					if (isPlaying) startProgressLoop()
+					if (isPlaying) startProgressLoop() else progressJob?.cancel()
 					updatePlaybackState()
 				}
 
@@ -342,16 +342,21 @@ class AndroidMediaPlayerViewModel(
 		}
 	}
 
-	private fun startProgressLoop() = launchInView {
-		while (controller?.isPlaying == true) {
-			val player = controller ?: break
-			val duration = player.duration
-			if (duration > 0) {
-				val progress =
-					(player.currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-				_uiState.update { it.copy(progress = progress) }
+	private var progressJob: kotlinx.coroutines.Job? = null
+
+	private fun startProgressLoop() {
+		progressJob?.cancel()
+		progressJob = viewModelScope.launch {
+			while (controller?.isPlaying == true) {
+				val player = controller ?: break
+				val duration = player.duration
+				if (duration > 0) {
+					setPlaybackProgress(
+						(player.currentPosition.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
+					)
+				}
+				delay(200.milliseconds)
 			}
-            delay(200.milliseconds)
 		}
 	}
 
@@ -360,7 +365,7 @@ class AndroidMediaPlayerViewModel(
 		if (duration > 0) {
 			val pos = player.currentPosition
 			val progress = (pos.toFloat() / duration.toFloat()).coerceIn(0f, 1f)
-			_uiState.update { it.copy(progress = progress) }
+			setPlaybackProgress(progress, updateUiState = true)
 		}
 	}
 
@@ -467,6 +472,7 @@ class AndroidMediaPlayerViewModel(
 	}
 
 	override fun clearQueue() = launchInView {
+		setPlaybackProgress(0f)
 		_uiState.update {
 			it.copy(
 				queue = emptyList(),
@@ -649,9 +655,7 @@ class AndroidMediaPlayerViewModel(
 		controller?.let {
 			val target = (it.duration * normalized).toLong()
 			it.seekTo(target)
-			_uiState.update { state ->
-				state.copy(progress = normalized)
-			}
+			setPlaybackProgress(normalized, updateUiState = true)
 		}
 
 	}

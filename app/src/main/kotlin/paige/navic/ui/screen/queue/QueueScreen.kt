@@ -50,6 +50,7 @@ import paige.navic.R
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSheetState
 import paige.navic.domain.manager.PreferenceManager
+import paige.navic.domain.model.DomainSong
 import paige.navic.domain.model.settings.QueueInfoType
 import paige.navic.shared.MediaPlayerViewModel
 import paige.navic.ui.component.common.ContentUnavailable
@@ -88,58 +89,6 @@ fun QueueScreen() {
 		}
 	}
 
-	val preferenceManager = koinInject<PreferenceManager>()
-
-	val songCountText = when (preferenceManager.queueInfoType) {
-		QueueInfoType.Full -> pluralStringResource(
-			R.plurals.count_songs,
-			queue.size,
-			queue.size
-		)
-
-		QueueInfoType.Remaining -> pluralStringResource(
-			R.plurals.count_remaining_songs,
-			queue.size - playerState.currentIndex,
-			queue.size - playerState.currentIndex
-		)
-	}
-	val durationText = remember(queue, playerState.progress, playerState.currentIndex) {
-		var totalMillis = queue.sumOf { it.duration.inWholeMilliseconds } // ms because precision
-
-		if (preferenceManager.queueInfoType == QueueInfoType.Remaining) {
-			// duration of all songs that are before the current index
-			val pastMillis = queue
-				.take(playerState.currentIndex)
-				.sumOf { it.duration.inWholeMilliseconds }
-
-			// elapsed duration of the current index
-			val currentTrack = queue.getOrNull(playerState.currentIndex)
-			val elapsedCurrentSeconds =
-				(currentTrack?.duration?.inWholeMilliseconds ?: 0L) * playerState.progress
-
-			// deduct previous durations plus current elapsed duration
-			totalMillis -= pastMillis + elapsedCurrentSeconds.toLong()
-
-			// wow, that's confusing as shit for some reason
-		}
-
-		// then we format manually because Duration.toString() doesn't let u disable decimals
-		val totalSeconds = totalMillis.milliseconds.inWholeSeconds
-		val hours = totalSeconds / 3600
-		val minutes = (totalSeconds % 3600) / 60
-		val seconds = totalSeconds % 60
-
-		buildString {
-			if (hours > 0) append("${hours}h ")
-			if (minutes > 0 || hours > 0) append("${minutes}m ")
-			append("${seconds}s")
-		}
-	}
-	val formattedDurationText = when (preferenceManager.queueInfoType) {
-		QueueInfoType.Full -> durationText
-		QueueInfoType.Remaining -> stringResource(R.string.info_duration_left, durationText)
-	}
-
 	val sheetState = LocalSheetState.current
 	val closeScope = rememberCoroutineScope()
 	val animateToDismiss = {
@@ -160,25 +109,10 @@ fun QueueScreen() {
 					.padding(horizontal = 24.dp, vertical = 8.dp),
 				horizontalArrangement = Arrangement.SpaceBetween
 			) {
-				Row(
-					modifier = Modifier.height(36.dp).clickable {
-						val newValue = when (preferenceManager.queueInfoType) {
-							QueueInfoType.Full -> QueueInfoType.Remaining
-							QueueInfoType.Remaining -> QueueInfoType.Full
-						}
-						preferenceManager.queueInfoType = newValue
-					},
-					verticalAlignment = Alignment.CenterVertically
-				) {
-					Text(
-						text = "$songCountText • $formattedDurationText",
-						style = MaterialTheme.typography.titleMedium,
-						fontWeight = FontWeight.SemiBold,
-						fontFamily = defaultFont(round = 100f),
-						color = MaterialTheme.colorScheme.onSurfaceVariant,
-						textAlign = TextAlign.Center
-					)
-				}
+				QueueInfoText(
+					queue = queue,
+					currentIndex = playerState.currentIndex
+				)
 				FilledTonalButton(
 					onClick = {
 						haptic.performHapticFeedback(HapticFeedbackType.LongPress)
@@ -241,5 +175,85 @@ fun QueueScreen() {
 				}
 			}
 		}
+	}
+}
+
+@Composable
+private fun QueueInfoText(
+	queue: List<DomainSong>,
+	currentIndex: Int
+) {
+	val preferenceManager = koinInject<PreferenceManager>()
+	val player = koinInject<MediaPlayerViewModel>()
+	val queueInfoType = remember {
+		androidx.compose.runtime.mutableStateOf(preferenceManager.queueInfoType)
+	}
+	val songCountText = when (queueInfoType.value) {
+		QueueInfoType.Full -> pluralStringResource(
+			R.plurals.count_songs,
+			queue.size,
+			queue.size
+		)
+
+		QueueInfoType.Remaining -> pluralStringResource(
+			R.plurals.count_remaining_songs,
+			queue.size - currentIndex,
+			queue.size - currentIndex
+		)
+	}
+	val elapsedCurrentMillis = if (queueInfoType.value == QueueInfoType.Remaining) {
+		val playbackProgress by player.playbackProgress.collectAsStateWithLifecycle()
+		val currentDuration = queue.getOrNull(currentIndex)?.duration?.inWholeMilliseconds ?: 0L
+		(currentDuration * playbackProgress).toLong()
+	} else 0L
+	val elapsedCurrentSeconds = elapsedCurrentMillis / 1000
+	val durationText = remember(
+		queue,
+		currentIndex,
+		queueInfoType.value,
+		elapsedCurrentSeconds
+	) {
+		var totalMillis = queue.sumOf { it.duration.inWholeMilliseconds }
+		if (queueInfoType.value == QueueInfoType.Remaining) {
+			val pastMillis = queue
+				.take(currentIndex.coerceAtLeast(0))
+				.sumOf { it.duration.inWholeMilliseconds }
+			totalMillis -= pastMillis + elapsedCurrentMillis
+		}
+
+		val totalSeconds = totalMillis.milliseconds.inWholeSeconds.coerceAtLeast(0)
+		val hours = totalSeconds / 3600
+		val minutes = (totalSeconds % 3600) / 60
+		val seconds = totalSeconds % 60
+		buildString {
+			if (hours > 0) append("${hours}h ")
+			if (minutes > 0 || hours > 0) append("${minutes}m ")
+			append("${seconds}s")
+		}
+	}
+	val formattedDurationText = when (queueInfoType.value) {
+		QueueInfoType.Full -> durationText
+		QueueInfoType.Remaining -> stringResource(R.string.info_duration_left, durationText)
+	}
+
+	Row(
+		modifier = Modifier.height(36.dp).clickable {
+			val newValue = when (queueInfoType.value) {
+				QueueInfoType.Full -> QueueInfoType.Remaining
+				QueueInfoType.Remaining -> QueueInfoType.Full
+			}
+			queueInfoType.value = newValue
+			preferenceManager.queueInfoType = newValue
+		},
+		verticalAlignment = Alignment.CenterVertically
+	) {
+		Text(
+			text = "$songCountText • $formattedDurationText",
+			style = MaterialTheme.typography.titleMedium,
+			fontWeight = FontWeight.SemiBold,
+			fontFamily = defaultFont(round = 100f),
+			color = MaterialTheme.colorScheme.onSurfaceVariant,
+			textAlign = TextAlign.Center
+		)
 	}
 }

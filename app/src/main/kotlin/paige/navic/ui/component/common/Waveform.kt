@@ -40,17 +40,20 @@ fun Waveform(
 		verticalAlignment = Alignment.CenterVertically
 	) {
 		repeat(5) { index ->
-			val fraction by transition.animateFloat(
-				initialValue = 0.2f,
-				targetValue = 1f,
-				animationSpec = infiniteRepeatable(
-					animation = tween(
-						durationMillis = 400 + (index * 150),
-						easing = FastOutSlowInEasing
-					),
-					repeatMode = RepeatMode.Reverse
+			val fraction = if (isPlaying) {
+				val animatedFraction by transition.animateFloat(
+					initialValue = 0.2f,
+					targetValue = 1f,
+					animationSpec = infiniteRepeatable(
+						animation = tween(
+							durationMillis = 400 + (index * 150),
+							easing = FastOutSlowInEasing
+						),
+						repeatMode = RepeatMode.Reverse
+					)
 				)
-			)
+				animatedFraction
+			} else 0.2f
 			val limit by animateFloatAsState(
 				if (isPlaying) 1f else .2f
 			)

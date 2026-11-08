@@ -12,8 +12,8 @@ import androidx.compose.foundation.layout.padding
 import androidx.compose.material3.MaterialTheme
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
-import androidx.compose.runtime.collectAsState
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.geometry.Offset
 import androidx.compose.ui.graphics.Shadow
@@ -26,7 +26,8 @@ import kotlin.time.Duration.Companion.seconds
 @Composable
 fun NowPlayingDurationsRow() {
 	val player = koinInject<MediaPlayerViewModel>()
-	val playerState by player.uiState.collectAsState()
+	val playerState by player.uiState.collectAsStateWithLifecycle()
+	val playbackProgress by player.playbackProgress.collectAsStateWithLifecycle()
 	val duration = playerState.currentSong?.duration
 	val style = MaterialTheme.typography.bodyMedium
 		.copy(
@@ -47,7 +48,7 @@ fun NowPlayingDurationsRow() {
 
 			duration != null -> {
 				Text(
-					text = ((duration.inWholeSeconds * playerState.progress).toDouble().seconds).toHoursMinutesSeconds(),
+					text = ((duration.inWholeSeconds * playbackProgress).toDouble().seconds).toHoursMinutesSeconds(),
 					color = color, style = style
 				)
 				Spacer(Modifier.weight(1f))

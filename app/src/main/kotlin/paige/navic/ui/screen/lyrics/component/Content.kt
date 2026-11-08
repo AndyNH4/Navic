@@ -32,6 +32,7 @@ import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
 import androidx.compose.ui.draw.blur
@@ -67,11 +68,12 @@ fun LyricsScreenContent(
 	onRemoveSelectedIndex: (Int) -> Unit,
 	onRestartAtIndex: (Int) -> Unit,
 	duration: Duration,
-	currentDuration: Duration,
 	contentPadding: PaddingValues
 ) {
 	val density = LocalDensity.current
 	val player = koinInject<MediaPlayerViewModel>()
+	val playbackProgress by player.playbackProgress.collectAsStateWithLifecycle()
+	val currentDuration = duration * playbackProgress.toDouble()
 	val preferenceManager = koinInject<PreferenceManager>()
 
 	val listState = rememberLazyListState()

@@ -57,6 +57,7 @@ import androidx.compose.ui.platform.LocalHapticFeedback
 import androidx.compose.ui.res.stringResource
 import androidx.compose.ui.unit.Dp
 import androidx.compose.ui.unit.dp
+import androidx.lifecycle.compose.collectAsStateWithLifecycle
 import androidx.lifecycle.compose.dropUnlessResumed
 import coil3.ImageLoader
 import coil3.compose.AsyncImage
@@ -109,10 +110,11 @@ fun MiniPlayer(
 	val imageLoader = koinInject<ImageLoader>()
 	val sessionManager = koinInject<SessionManager>()
 	val model = remember(song?.coverArtId) {
+		val cacheKey = song?.coverArtId?.let { "${it}_thumbnail_512" }
 		ImageRequest.Builder(coilPlatformContext)
-			.data(song?.coverArtId?.let { sessionManager.getCoverArtUrl(it) })
-			.memoryCacheKey(song?.coverArtId)
-			.diskCacheKey(song?.coverArtId)
+			.data(song?.coverArtId?.let { sessionManager.getCoverArtUrl(it, size = 512) })
+			.memoryCacheKey(cacheKey)
+			.diskCacheKey(cacheKey)
 			.diskCachePolicy(CachePolicy.ENABLED)
 			.memoryCachePolicy(CachePolicy.ENABLED)
 			.build()
@@ -322,70 +324,76 @@ fun MiniPlayer(
 				if (preferenceManager.miniPlayerProgressStyle == MiniPlayerProgressStyle.Visible
 					|| preferenceManager.miniPlayerProgressStyle == MiniPlayerProgressStyle.Seekable
 				) {
-					var dragging by remember { mutableStateOf(false) }
-					val alpha by animateFloatAsState(
-						if (dragging) 1f else .7f
-					)
-					val progress by animateFloatAsState(
-						playerState.progress.coerceIn(0f, 1f)
-					)
 					val alignment = if (detached) Alignment.BottomStart else Alignment.TopStart
-					Box(
-						modifier = Modifier
-							.matchParentSize()
-							.clip(shape)
-							.align(alignment),
-						contentAlignment = alignment
-					) {
-						if (!detached) {
-							Box(
-								Modifier
-									.background(MaterialTheme.colorScheme.surfaceBright)
-									.fillMaxWidth()
-									.height(3.dp)
-							)
-						}
-						Box(
-							Modifier
-								.background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
-								.fillMaxWidth(if (song != null) progress else 0f)
-								.height(3.dp)
-						)
-						Box(
-							Modifier
-								.fillMaxWidth()
-								.height(14.dp)
-								.then(
-									if (song != null
-										&& preferenceManager.miniPlayerProgressStyle == MiniPlayerProgressStyle.Seekable
-										&& isInteractive
-									)
-										Modifier.pointerInput(Unit) {
-											detectDragGestures(
-												onDragStart = {
-													dragging = true
-													haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
-												},
-												onDragEnd = {
-													dragging = false
-													haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
-												}
-											) { change, _ ->
-												player.seek(
-													(change.position.x / size.width.toFloat()).coerceIn(
-														0f,
-														1f
-													)
-												)
-												change.consume()
-											}
-										}
-									else Modifier
-								)
-						)
-					}
+					MiniPlayerProgress(
+						modifier = Modifier.matchParentSize().clip(shape).align(alignment),
+						player = player,
+						hasSong = hasSong,
+						isInteractive = isInteractive,
+						detached = detached,
+						seekable = preferenceManager.miniPlayerProgressStyle == MiniPlayerProgressStyle.Seekable
+					)
 				}
 			}
 		}
+	}
+}
+
+@Composable
+private fun MiniPlayerProgress(
+	modifier: Modifier,
+	player: MediaPlayerViewModel,
+	hasSong: Boolean,
+	isInteractive: Boolean,
+	detached: Boolean,
+	seekable: Boolean
+) {
+	val haptics = LocalHapticFeedback.current
+	var dragging by remember { mutableStateOf(false) }
+	val alpha by animateFloatAsState(if (dragging) 1f else .7f)
+	val playbackProgress by player.playbackProgress.collectAsStateWithLifecycle()
+	val progress by animateFloatAsState(playbackProgress.coerceIn(0f, 1f))
+	val alignment = if (detached) Alignment.BottomStart else Alignment.TopStart
+	Box(modifier = modifier, contentAlignment = alignment) {
+		if (!detached) {
+			Box(
+				Modifier
+					.background(MaterialTheme.colorScheme.surfaceBright)
+					.fillMaxWidth()
+					.height(3.dp)
+			)
+		}
+		Box(
+			Modifier
+				.background(MaterialTheme.colorScheme.primary.copy(alpha = alpha))
+				.fillMaxWidth(if (hasSong) progress else 0f)
+				.height(3.dp)
+		)
+		Box(
+			Modifier
+				.fillMaxWidth()
+				.height(14.dp)
+				.then(
+					if (hasSong && seekable && isInteractive)
+						Modifier.pointerInput(Unit) {
+							detectDragGestures(
+								onDragStart = {
+									dragging = true
+									haptics.performHapticFeedback(HapticFeedbackType.GestureThresholdActivate)
+								},
+								onDragEnd = {
+									dragging = false
+									haptics.performHapticFeedback(HapticFeedbackType.GestureEnd)
+								}
+							) { change, _ ->
+								player.seek(
+									(change.position.x / size.width.toFloat()).coerceIn(0f, 1f)
+								)
+								change.consume()
+							}
+						}
+					else Modifier
+				)
+		)
 	}
 }

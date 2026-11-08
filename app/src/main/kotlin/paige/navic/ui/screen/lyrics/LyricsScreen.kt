@@ -75,8 +75,6 @@ fun LyricsScreen(
 		onRefresh = { viewModel.refreshResults() }
 	)
 	val duration = song.duration
-	val progressState = playerState.progress
-	val currentDuration = duration * progressState.toDouble()
 
 	val spatialSpec = MaterialTheme.motionScheme.slowSpatialSpec<Float>()
 	val effectSpec = MaterialTheme.motionScheme.slowEffectsSpec<Float>()
@@ -157,7 +155,6 @@ fun LyricsScreen(
 							selectedIndices.add(idx)
 						},
 						duration = duration,
-						currentDuration = currentDuration,
 						contentPadding = contentPadding
 					)
 				}

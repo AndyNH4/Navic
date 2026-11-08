@@ -40,6 +40,13 @@ abstract class MediaPlayerViewModel(
 	@Suppress("PropertyName")
 	protected val _uiState = MutableStateFlow(PlayerUiState())
 	val uiState: StateFlow<PlayerUiState> = _uiState.asStateFlow()
+	val playbackProgress: StateFlow<Float>
+		field = MutableStateFlow(0f)
+
+	protected fun setPlaybackProgress(progress: Float, updateUiState: Boolean = false) {
+		playbackProgress.value = progress
+		if (updateUiState) _uiState.value = _uiState.value.copy(progress = progress)
+	}
 
 	protected fun isExplicit(song: DomainSong): Boolean {
 		return song.explicitStatus == DomainExplicitStatus.Explicit
@@ -125,6 +132,7 @@ abstract class MediaPlayerViewModel(
 	private suspend fun restoreState() {
 		val savedState = stateRepository.state.first().copy(isPaused = true, isLoading = false)
 		_uiState.value = savedState
+		playbackProgress.value = savedState.progress
 		syncPlayerWithState(savedState)
 		checkAndAutoFillQueue()
 	}
@@ -141,7 +149,7 @@ abstract class MediaPlayerViewModel(
 						old.isShuffleEnabled == new.isShuffleEnabled
 				}
 				.collect { state ->
-					stateRepository.setState(state)
+					stateRepository.setState(state.copy(progress = playbackProgress.value))
 				}
 		}
 
