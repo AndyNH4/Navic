@@ -61,6 +61,7 @@ fun ArtistListScreenListItem(
 				CoverArt(
 					coverArtId = artist.coverArtId,
 					modifier = Modifier.size(50.dp),
+					requestSize = 512,
 					shape = preferenceManager.artistImageShape.decreasedShape
 				)
 			},

@@ -37,16 +37,18 @@ fun rememberColorSchemeFromCoverArt(
 ): ColorScheme {
 	val sessionManager = koinInject<SessionManager>()
 	val coverArtUri = remember(coverArtId) {
-		coverArtId?.let { sessionManager.getCoverArtUrl(it) }
+		coverArtId?.let { sessionManager.getCoverArtUrl(it, size = 256) }
 	}
 
 	val coilPlatformContext = LocalCoilPlatformContext.current
 	val loader = koinInject<ImageLoader>()
 	val model = remember(coverArtUri) {
+		val cacheKey = coverArtId?.let { "${it}_palette_256" }
 		ImageRequest.Builder(coilPlatformContext)
 			.data(coverArtUri)
-			.memoryCacheKey(coverArtId)
-			.diskCacheKey(coverArtId)
+			.size(256)
+			.memoryCacheKey(cacheKey)
+			.diskCacheKey(cacheKey)
 			.diskCachePolicy(CachePolicy.ENABLED)
 			.memoryCachePolicy(CachePolicy.ENABLED)
 			.build()

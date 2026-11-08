@@ -152,6 +152,7 @@ fun QueueScreenItem(
 						CoverArt(
 							modifier = Modifier.size(48.dp),
 							coverArtId = song.coverArtId,
+							requestSize = 512,
 							shape = ContinuousRoundedRectangle(10.dp)
 						)
 					},

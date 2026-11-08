@@ -63,7 +63,8 @@ fun CoverArt(
 	crossfadeMs: Int = 500,
 	shadowElevation: Dp = 0.dp,
 	interactionSource: MutableInteractionSource? = null,
-	shape: Shape? = null
+	shape: Shape? = null,
+	requestSize: Int? = null
 ) {
 	val coilPlatformContext = LocalCoilPlatformContext.current
 
@@ -77,14 +78,18 @@ fun CoverArt(
 		preferenceManager.artistImageShape.shape
 	}
 
-	val model = remember(coverArtId, preferenceManager.customHeaders) {
+	val effectiveSize = requestSize ?: preferenceManager.coverArtQuality.value
+	val model = remember(coverArtId, preferenceManager.customHeaders, effectiveSize) {
+		val cacheKey = coverArtId?.let {
+			if (requestSize == null) it else "${it}_thumbnail_$effectiveSize"
+		}
 		val networkHeaders = NetworkHeaders.Builder().apply {
 			preferenceManager.customHeadersMap().forEach { (key, value) -> add(key, value) }
 		}.build()
 		ImageRequest.Builder(coilPlatformContext)
-			.data(coverArtId?.let { sessionManager.getCoverArtUrl(it) })
-			.memoryCacheKey(coverArtId)
-			.diskCacheKey(coverArtId)
+			.data(coverArtId?.let { sessionManager.getCoverArtUrl(it, size = effectiveSize) })
+			.memoryCacheKey(cacheKey)
+			.diskCacheKey(cacheKey)
 			.diskCachePolicy(CachePolicy.ENABLED)
 			.memoryCachePolicy(CachePolicy.ENABLED)
 			.crossfade(crossfadeMs)

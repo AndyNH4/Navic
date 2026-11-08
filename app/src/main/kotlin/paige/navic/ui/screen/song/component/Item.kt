@@ -159,6 +159,7 @@ fun SongListScreenItem(
 					CoverArt(
 						coverArtId = song.coverArtId,
 						modifier = Modifier.size(50.dp),
+						requestSize = 512,
 						shape = preferenceManager.coverArtShape.decreasedShape
 					)
 				},

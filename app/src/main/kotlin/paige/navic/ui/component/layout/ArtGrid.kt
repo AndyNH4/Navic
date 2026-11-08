@@ -130,6 +130,7 @@ fun ArtGridItem(
 			CoverArt(
 				coverArtId = coverArtId,
 				contentDescription = title,
+				requestSize = 512,
 				modifier = Modifier
 					.fillMaxWidth()
 					.sharedElement(

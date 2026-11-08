@@ -174,6 +174,7 @@ fun CollectionDetailScreenSongRow(
 					CoverArt(
 						modifier = Modifier.size(48.dp),
 						coverArtId = song.coverArtId,
+						requestSize = 512,
 						shape = MaterialTheme.shapes.small
 					)
 				else

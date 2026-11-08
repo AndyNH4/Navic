@@ -138,7 +138,8 @@ fun SongRow(
 			CoverArt(
 				coverArtId = song.coverArtId,
 				modifier = Modifier.size(50.dp),
-				shape = preferenceManager.coverArtShape.decreasedShape
+				requestSize = 512,
+					shape = preferenceManager.coverArtShape.decreasedShape
 			)
 		},
 		trailingContent = {

@@ -6,6 +6,8 @@
 
 package paige.navic.ui.component.common
 
+import android.util.LruCache
+import androidx.compose.foundation.Image
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Spacer
@@ -16,31 +18,37 @@ import androidx.compose.material3.MaterialTheme
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.mutableFloatStateOf
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.setValue
 import androidx.compose.runtime.withFrameNanos
 import androidx.compose.ui.Alignment
 import androidx.compose.ui.Modifier
-import androidx.compose.ui.draw.drawWithContent
-import androidx.compose.ui.draw.rotate
 import androidx.compose.ui.graphics.Color
 import androidx.compose.ui.graphics.ColorFilter
 import androidx.compose.ui.graphics.ColorMatrix
+import androidx.compose.ui.graphics.ImageBitmap
+import androidx.compose.ui.graphics.asImageBitmap
+import androidx.compose.ui.graphics.graphicsLayer
 import androidx.compose.ui.layout.ContentScale
-import androidx.compose.ui.unit.dp
 import coil3.ImageLoader
-import coil3.compose.AsyncImage
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.allowHardware
+import coil3.toBitmap
+import kotlinx.coroutines.Dispatchers
+import kotlinx.coroutines.isActive
+import kotlinx.coroutines.withContext
 import org.koin.compose.koinInject
 import org.koin.core.qualifier.named
 import paige.navic.domain.manager.SessionManager
-import paige.navic.util.PlatformLayerComposable
-import paige.navic.util.backwardsCompatibleBlur
-import paige.navic.util.disableHardwareIfCucked
+import paige.navic.util.blurBitmap
 import kotlin.time.TimeSource
 import coil3.compose.LocalPlatformContext as LocalCoilPlatformContext
+
+private const val BACKGROUND_IMAGE_SIZE = 256
+private val backgroundCache = LruCache<String, ImageBitmap>(4)
 
 @Composable
 fun BlendBackground(
@@ -48,115 +56,106 @@ fun BlendBackground(
 	modifier: Modifier = Modifier,
 	isPaused: Boolean = false
 ) {
-	var frameRotation by remember { mutableStateOf(0f) }
-	var topLeftRotation by remember { mutableStateOf(0f) }
-	var botRightRotation by remember { mutableStateOf(0f) }
-
-	val colorMatrix = remember {
-		ColorMatrix().apply { setToSaturation(1.5f) }
+	val frameRotation = remember { mutableFloatStateOf(0f) }
+	val topLeftRotation = remember { mutableFloatStateOf(0f) }
+	val botRightRotation = remember { mutableFloatStateOf(0f) }
+	val colorFilter = remember {
+		ColorFilter.colorMatrix(ColorMatrix().apply { setToSaturation(1.5f) })
 	}
-
 	val coilPlatformContext = LocalCoilPlatformContext.current
 	val staticImageLoader = koinInject<ImageLoader>(named("static"))
-
 	val sessionManager = koinInject<SessionManager>()
-	val model = remember(coverArtId) {
-		ImageRequest.Builder(coilPlatformContext)
-			.disableHardwareIfCucked()
-			.data(coverArtId?.let { sessionManager.getCoverArtUrl(it) })
-			.memoryCacheKey(coverArtId?.let { "${it}_static" })
-			.diskCacheKey(coverArtId)
+	var background by remember { mutableStateOf<ImageBitmap?>(null) }
+
+	LaunchedEffect(coverArtId) {
+		background = coverArtId?.let(backgroundCache::get)
+		if (background != null || coverArtId == null) return@LaunchedEffect
+
+		val cacheKey = "${coverArtId}_background_$BACKGROUND_IMAGE_SIZE"
+		val request = ImageRequest.Builder(coilPlatformContext)
+			.data(sessionManager.getCoverArtUrl(coverArtId, size = BACKGROUND_IMAGE_SIZE))
+			.size(BACKGROUND_IMAGE_SIZE)
+			.allowHardware(false)
+			.memoryCacheKey(cacheKey)
+			.diskCacheKey(cacheKey)
 			.diskCachePolicy(CachePolicy.ENABLED)
 			.memoryCachePolicy(CachePolicy.ENABLED)
 			.build()
+		val blurredBackground = withContext(Dispatchers.Default) {
+			val source = staticImageLoader.execute(request).image?.toBitmap()
+				?: return@withContext null
+			blurBitmap(coilPlatformContext, source).asImageBitmap()
+		}
+		if (blurredBackground != null) {
+			backgroundCache.put(coverArtId, blurredBackground)
+			background = blurredBackground
+		}
 	}
 
-
-	LaunchedEffect(isPaused) {
-		if (!isPaused) {
-			val timeSource = TimeSource.Monotonic
-			var lastFrameMark = timeSource.markNow()
-
-			while (true) {
-				withFrameNanos { _ ->
-					val now = timeSource.markNow()
-					val elapsed = now - lastFrameMark
-					val elapsedMillis =
-						elapsed.toDouble(kotlin.time.DurationUnit.MILLISECONDS).toFloat()
-					lastFrameMark = now
-
-					frameRotation -= (360f / 24000f) * elapsedMillis
-					topLeftRotation += (360f / 12000f) * elapsedMillis
-					botRightRotation += (360f / 20000f) * elapsedMillis
-				}
+	LaunchedEffect(isPaused, background) {
+		if (isPaused || background == null) return@LaunchedEffect
+		val timeSource = TimeSource.Monotonic
+		var lastFrameMark = timeSource.markNow()
+		while (isActive) {
+			withFrameNanos {
+				val now = timeSource.markNow()
+				val elapsedMillis = (now - lastFrameMark)
+					.toDouble(kotlin.time.DurationUnit.MILLISECONDS).toFloat()
+				lastFrameMark = now
+				frameRotation.value -= (360f / 24000f) * elapsedMillis
+				topLeftRotation.value += (360f / 12000f) * elapsedMillis
+				botRightRotation.value += (360f / 20000f) * elapsedMillis
 			}
 		}
 	}
 
-
-	PlatformLayerComposable(
+	Box(
 		modifier = modifier
 			.fillMaxSize()
 			.background(MaterialTheme.colorScheme.background)
-			.backwardsCompatibleBlur(80.dp)
 	) {
-		AsyncImage(
-			model = model,
-			imageLoader = staticImageLoader,
+		val bitmap = background ?: return@Box
+		Image(
+			bitmap = bitmap,
 			contentDescription = null,
 			contentScale = ContentScale.Crop,
-			colorFilter = ColorFilter.colorMatrix(colorMatrix),
+			colorFilter = colorFilter,
 			modifier = Modifier.fillMaxSize()
 		)
 		Box(
 			modifier = Modifier
 				.fillMaxSize()
-				.rotate(frameRotation)
+				.graphicsLayer { rotationZ = frameRotation.value }
 		) {
-			Box(
+			Image(
+				bitmap = bitmap,
+				contentDescription = null,
+				contentScale = ContentScale.Crop,
+				alignment = Alignment.TopStart,
+				colorFilter = colorFilter,
 				modifier = Modifier
 					.fillMaxWidth(0.5f)
 					.fillMaxHeight(0.5f)
 					.align(Alignment.TopStart)
-			) {
-				AsyncImage(
-					model = model,
-					imageLoader = staticImageLoader,
-					contentDescription = null,
-					contentScale = ContentScale.Crop,
-					alignment = Alignment.TopStart,
-					colorFilter = ColorFilter.colorMatrix(colorMatrix),
-					modifier = Modifier
-						.fillMaxSize()
-						.rotate(topLeftRotation)
-				)
-			}
-			Box(
+					.graphicsLayer { rotationZ = topLeftRotation.value }
+			)
+			Image(
+				bitmap = bitmap,
+				contentDescription = null,
+				contentScale = ContentScale.Crop,
+				alignment = Alignment.BottomEnd,
+				colorFilter = colorFilter,
 				modifier = Modifier
 					.fillMaxWidth(0.5f)
 					.fillMaxHeight(0.5f)
 					.align(Alignment.BottomEnd)
-			) {
-				AsyncImage(
-					model = model,
-					imageLoader = staticImageLoader,
-					contentDescription = null,
-					contentScale = ContentScale.Crop,
-					alignment = Alignment.BottomEnd,
-					colorFilter = ColorFilter.colorMatrix(colorMatrix),
-					modifier = Modifier
-						.fillMaxSize()
-						.rotate(botRightRotation)
-				)
-			}
+					.graphicsLayer { rotationZ = botRightRotation.value }
+			)
 		}
 		Spacer(
 			modifier = Modifier
 				.fillMaxSize()
-				.drawWithContent {
-					drawContent()
-					drawRect(color = Color.Black.copy(alpha = 0.4f))
-				}
+				.background(Color.Black.copy(alpha = 0.4f))
 		)
 	}
 }
