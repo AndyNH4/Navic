@@ -265,12 +265,6 @@ class ExoStateHolder: KoinComponent {
 		val audioProcessors = arrayOf<AudioProcessor>(gainProcessor)
 		return RenderersFactory { handler, _, audioListener, _, _ ->
 			arrayOf<BaseRenderer>(
-				FfmpegAudioRenderer(
-					context,
-					handler,
-					audioListener,
-					*audioProcessors
-				),
 				MediaCodecAudioRenderer(
 					context,
 					MediaCodecSelector.DEFAULT,
@@ -279,6 +273,12 @@ class ExoStateHolder: KoinComponent {
 					DefaultAudioSink.Builder(context)
 						.setAudioProcessors(audioProcessors)
 						.build()
+				),
+				FfmpegAudioRenderer(
+					context,
+					handler,
+					audioListener,
+					*audioProcessors
 				)
 			)
 		}

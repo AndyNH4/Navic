@@ -49,6 +49,16 @@ jobs:
       - name: Setup Gradle
         uses: gradle/actions/setup-gradle@v5
 
+      - name: Prepare FFmpeg sources
+        run: |
+          git clone --depth 1 --branch release/6.0 \
+            https://github.com/FFmpeg/FFmpeg.git \
+            androidx-media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
+
+      - name: Install native build tools
+        run: |
+          sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
+
       - name: Check release signing inputs
         if: github.event_name == 'push' && startsWith(github.ref, 'refs/tags/v')
         env:
@@ -78,20 +88,36 @@ jobs:
           SIGNING_STORE_PASSWORD: ${{ secrets.KEYSTORE_PASSWORD }}
           SIGNING_STORE_FILE: ${{ github.workspace }}/release.keystore
         run: |
-          ./gradlew :app:packageRelease --stacktrace
+          ./gradlew :app:packageRelease --stacktrace --no-configuration-cache
           mv app/build/outputs/apk/**/*.apk ./
-          ./gradlew :app:packageRelease -Pfdroid=true --stacktrace
+          ./gradlew :app:packageRelease -Pfdroid=true --stacktrace --no-configuration-cache
           mv app/build/outputs/apk/**/*.apk ./
+          for apk in Rezeener.apk Rezeener.fdroid.apk; do
+            for abi in arm64-v8a armeabi-v7a; do
+              if ! unzip -Z1 "$apk" | grep -Fxq "lib/$abi/libffmpegJNI.so"; then
+                echo "::error::$apk is missing lib/$abi/libffmpegJNI.so"
+                exit 1
+              fi
+            done
+          done
           rm release.keystore
 
       - name: Build with Gradle (debug)
         id: build_debug
         if: github.event_name == 'pull_request'
         run: |
-          ./gradlew :app:assembleDebug --stacktrace
+          ./gradlew :app:assembleDebug --stacktrace --no-configuration-cache
           mv app/build/outputs/apk/**/*.apk ./
-          ./gradlew :app:assembleDebug -Pfdroid=true --stacktrace
+          ./gradlew :app:assembleDebug -Pfdroid=true --stacktrace --no-configuration-cache
           mv app/build/outputs/apk/**/*.apk ./
+          for apk in Rezeener.apk Rezeener.fdroid.apk; do
+            for abi in arm64-v8a armeabi-v7a x86 x86_64; do
+              if ! unzip -Z1 "$apk" | grep -Fxq "lib/$abi/libffmpegJNI.so"; then
+                echo "::error::$apk is missing lib/$abi/libffmpegJNI.so"
+                exit 1
+              fi
+            done
+          done
 
       - name: Upload APK artifact
         uses: actions/upload-artifact@v6

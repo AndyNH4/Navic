@@ -35,7 +35,7 @@
 | 均衡器 | 按 audio session 管理，淡变期间双腿 EQ 平滑过渡 | 淡变瞬间 outgoing 尾巴的 RG/EQ 有小幅差异可接受；额外修复了实例泄漏与模式切换不生效 |
 | ReplayGain | track/album/dynamic 模式，双处理器各自应用 | 当前用户 RG 关闭，相关异常需持续观察 |
 | Chromecast | Cast 按钮（无 GMS 时隐藏），`MediaSession.setPlayer()` 热切换，元数据完整 | 服务器必须对 Cast 设备可达；不投 `file://` 本地下载；投屏期间 shuffle/EQ/RG/crossfade 不生效；无 AirPlay（仅 Android） |
-| 其它播放 | gapless、变速、睡眠定时、转码分网络、FFmpeg 扩展 | Windows 构建不含 `libffmpegJNI.so`（与 F-Droid 一致），缺 ALAC 等冷门格式；需 Linux/WSL 补原生库 |
+| 其它播放 | gapless、变速、睡眠定时、转码分网络、FFmpeg ALAC/FLAC 原生扩展 | MediaCodec 优先、FFmpeg 兜底；CI 已配置原生构建及缺库失败检查（远端流水线尚未运行）；Windows 未预构建 `android-libs` 时仍无 ALAC |
 
 ### 2.3 歌词
 
@@ -162,18 +162,18 @@
 5. **双语歌词**：翻译按钮不显示且像默认开启 → 根因 `[tr]` 精确时间戳配对失败，改为 500ms 宽容配对并禁止孤儿翻译混进正文。
 6. **更新启动崩溃**：`UpdateManager` 未注册 → 重新注册 Koin single，恢复启动与更新功能。
 7. **Navidrome 增强误判**：`serverVersion` 含构建号（如 `0.64.2 (10114574)`）导致版本正则不匹配，增强被误禁、播放记录同步被禁用，已放宽版本解析（接受构建元数据）。
+8. **ALAC 整专辑无声**：Redmi K30i 5G 的《Flower Dance》本地副本实测为 ALAC，系统无 ALAC 解码器且安装包缺 `libffmpegJNI.so`。补入 FFmpeg 6.0 原生库，将 MediaCodec 调整为优先、FFmpeg 兜底，CI 增加原生构建和 APK 缺库失败检查。Debug/Release 本地构建通过；Release 为 `com.andy.rezeener` 1.1.0 (10)，17,135,837 字节，SHA-256 `4b89980feaed837fd5ae2e6cd3e2966192e52b381acb2b19dce40c3d4e996cc5`，证书与设备安装包一致。覆盖安装保留数据后，本地《Flower Dance》恢复声音且线控正常，进程确认打开原 M4A 并选中 `audio/alac`；已下载 FLAC《secret base ~君がくれたもの~ (10 years after Ver.)》正常播放，仍由 `c2.android.flac.decoder` 解码。本次未改版本号或发布，远端 CI 尚未运行。
 
 ## 4. 当前未决事项（后续优先处理）
 
-1. **FFmpeg 原生解码**：Windows 本地构建仍缺 `libffmpegJNI.so`，如需 ALAC 等格式，需在 Linux/WSL 产出 `android-libs` 后自动启用。
-2. **真机回归覆盖**：Cast 实机、语音助手完整链路、crossfade 长时间连续播放、百万级曲库搜索与统计性能尚需更多实机数据；本次最爱页视图切换、歌词设置和平板设置导航也需真机回归。
-3. **小 UI 项**：下载页可考虑按专辑分组。
-4. **历史配置兼容性**：`NavbarConfig.VERSION` 每次新增 tab 都会重置一次自定义底栏，可评估改成合并式迁移。
+1. **真机回归覆盖**：Cast 实机、语音助手完整链路、crossfade 长时间连续播放、百万级曲库搜索与统计性能尚需更多实机数据；本次最爱页视图切换、歌词设置和平板设置导航也需真机回归。
+2. **小 UI 项**：下载页可考虑按专辑分组。
+3. **历史配置兼容性**：`NavbarConfig.VERSION` 每次新增 tab 都会重置一次自定义底栏，可评估改成合并式迁移。
 
 ## 5. 发布与验证清单（每次发版沿用）
 
 1. 更新 `versionName` / `versionCode`、开发日志与三语文案。
-2. 顺序执行 `:app:assembleDebug` 与 `:app:assembleRelease`，验证 `Rezeener.apk` 的应用 ID、版本和签名。
+2. 顺序执行 `:app:assembleDebug` 与 `:app:assembleRelease`；含 FFmpeg 原生库时追加 `--no-configuration-cache`。验证 `Rezeener.apk` 的应用 ID、版本、签名及 `libffmpegJNI.so`。
 3. 提交时排除本机 wrapper 镜像补丁；推送 `main` 和 `v<versionName>` 标签。
 4. 等待标签 CI 构建标准版/F-Droid 版并创建草稿，核对资产和中文更新日志后正式发布。
 5. 验证 `releases/latest` 返回新版本且资产可下载，确保应用内更新链有效。

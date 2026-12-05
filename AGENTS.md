@@ -57,8 +57,8 @@ Kotlin（100%）+ Jetpack Compose（Material 3 Expressive）+ media3/ExoPlayer 1
 ## 构建与环境
 
 - 命令：`./gradlew :app:assembleDebug`（debug）/ `:app:assembleRelease`（签名 release）
-- 详细环境说明见 [docs/BUILDING.md](docs/BUILDING.md)：JDK 21 工具链路径（`org.gradle.java.installations.paths`）、`platforms;android-37.0`、Gradle 腾讯镜像、阿里云 Maven 镜像 init 脚本（`GRADLE_USER_HOME/init.d/`）、androidx-media 子模块经 ghproxy 镜像取 tarball、FFmpeg 在 Windows 下跳过原生构建（`decoder_ffmpeg/build.gradle.kts` 有补丁，**不要回滚**）
-- **不要修改**：`gradle/wrapper/gradle-wrapper.properties`（本机镜像补丁，不提交）、`androidx-media/`（media3 fork 源码目录，不是 git 仓库）
+- 详细环境说明见 [docs/BUILDING.md](docs/BUILDING.md)：JDK 21 工具链路径（`org.gradle.java.installations.paths`）、`platforms;android-37.0`、Gradle 腾讯镜像、阿里云 Maven 镜像 init 脚本（`GRADLE_USER_HOME/init.d/`）、androidx-media 子模块经 ghproxy 镜像取 tarball、FFmpeg C 库在 Windows 下需使用 Linux/WSL/Docker 预构建（`decoder_ffmpeg/build.gradle.kts` 有补丁，**不要回滚**）；CI 自动构建并检查 `libffmpegJNI.so`
+- **不要修改**：`gradle/wrapper/gradle-wrapper.properties`（本机镜像补丁，不提交）、`androidx-media/`（media3 fork 源码目录，不是 git 仓库）；含 FFmpeg 原生库的构建须追加 `--no-configuration-cache`，其自定义 `Exec` 任务与配置缓存不兼容
 - 并行构建会抢 Gradle 锁并可能产生脏缓存，**不要并发跑多个 Gradle 构建**；出现莫名编译错误时先 `--stop` 再清 `app/build/kotlin/compileDebugKotlin`
 
 ## 发布流程（每次发版）
@@ -89,7 +89,7 @@ Kotlin（100%）+ Jetpack Compose（Material 3 Expressive）+ media3/ExoPlayer 1
 另见：[开发日志](docs/DEVELOPMENT_LOG.md)（逐项改动结果与遗留风险）与 [开发标准](docs/DEVELOPMENT_STANDARDS.md)（完成定义、代码/数据/UI/验证/交付标准）。
 
 - **连接**：主备双 URL 故障转移、启动自动探测、服务器不可达自动离线/恢复、代理/自定义头/SSL；连接与同步设置集中管理
-- **播放**：双腿 crossfade（等功率）、均衡器（按会话双挂）、ReplayGain、变速、睡眠定时、FFmpeg 扩展（Linux 构建时）
+- **播放**：双腿 crossfade（等功率）、均衡器（按会话双挂）、ReplayGain、变速、睡眠定时、FFmpeg ALAC/FLAC 原生解码（MediaCodec 优先、FFmpeg 兜底；需 `android-libs`，CI 自动构建）
 - **投屏**：Chromecast（setPlayer 热切换）
 - **离线**：离线下载/全库下载、离线模糊搜索、收藏集 pin 自动下载新增歌曲、孤儿下载记录恢复
 - **浏览**：专辑/艺术家/曲目/歌单/流派/电台/文件夹/最爱（分段+排序+滑动+下载全部）；最爱专辑/艺术家支持独立网格/列表模式并复用公共响应式组件

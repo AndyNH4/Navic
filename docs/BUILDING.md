@@ -45,8 +45,10 @@ tar -xzf /tmp/media3.tar.gz -C Navic/androidx-media --strip-components=1
 ## 6. FFmpeg 原生解码的说明
 
 - `androidx-media/libraries/decoder_ffmpeg/build.gradle.kts` 已打补丁：只有存在 FFmpeg 源码或预编译库时才走原生构建（官方脚本不支持 Windows）。
-- 当前本地构建**不含** `libffmpegJNI.so`——与 F-Droid 官方包行为一致，`FfmpegLibrary.isAvailable()` 运行时返回 false，常规格式（含 FLAC）走 MediaCodec 不受影响，仅缺 ALAC 等冷门格式。
-- 如需补回：在 Linux/WSL 环境准备 ffmpeg 源码后按原脚本构建，输出到 `src/main/jni/ffmpeg/android-libs` 即可自动启用。
+- CI 会获取 FFmpeg `release/6.0`，使用 NDK `28.2.13676358` 和 CMake `3.22.1` 为 `armeabi-v7a`、`arm64-v8a`、`x86`、`x86_64` 构建 FLAC/ALAC 解码库，并检查 APK 是否包含 `libffmpegJNI.so`；缺库时构建直接失败。
+- Windows 本地如需 ALAC，先在 Linux/WSL/Docker 环境按原脚本构建，输出到 `src/main/jni/ffmpeg/android-libs` 后 Gradle 即会启用原生模块。
+- Media3 的 FFmpeg `Exec` 任务与 Gradle 配置缓存不兼容；含原生库的本地及 CI 构建须追加 `--no-configuration-cache`，不能通过修改 `androidx-media` 来绕过。
+- 未生成 `android-libs` 的本地构建仍不含 `libffmpegJNI.so`，此时 `FfmpegLibrary.isAvailable()` 为 false，只能播放系统 MediaCodec 支持的格式。
 
 ## 7. 构建与安装
 
