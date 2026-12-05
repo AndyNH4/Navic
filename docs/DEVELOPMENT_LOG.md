@@ -162,7 +162,7 @@
 5. **双语歌词**：翻译按钮不显示且像默认开启 → 根因 `[tr]` 精确时间戳配对失败，改为 500ms 宽容配对并禁止孤儿翻译混进正文。
 6. **更新启动崩溃**：`UpdateManager` 未注册 → 重新注册 Koin single，恢复启动与更新功能。
 7. **Navidrome 增强误判**：`serverVersion` 含构建号（如 `0.64.2 (10114574)`）导致版本正则不匹配，增强被误禁、播放记录同步被禁用，已放宽版本解析（接受构建元数据）。
-8. **ALAC 整专辑无声**：Redmi K30i 5G 的《Flower Dance》本地副本实测为 ALAC，系统无 ALAC 解码器且安装包缺 `libffmpegJNI.so`。补入 FFmpeg 6.0 原生库，将 MediaCodec 调整为优先、FFmpeg 兜底，CI 增加原生构建和 APK 缺库失败检查。隔离树 Debug/Release 构建通过；v1.1.1 (11) Release 为 `com.andy.rezeener`，17,135,873 字节，SHA-256 `3d0ee267e9c736f01fe50ff3a8baaca72f079691e3036f919244e0e047cf3b45`，证书与已发布 v1.1.0 一致。基于同一修复代码的预发布真机验证中，本地《Flower Dance》恢复声音且线控正常，进程确认打开原 M4A 并选中 `audio/alac`；已下载 FLAC《secret base ~君がくれたもの~ (10 years after Ver.)》正常播放，仍由 `c2.android.flac.decoder` 解码。因 Actions 签名 secrets 未配置，本次使用本地验签 APK 回退发布，未运行远端 CI。
+8. **ALAC 整专辑无声**：Redmi K30i 5G 的《Flower Dance》本地副本实测为 ALAC，系统无 ALAC 解码器且安装包缺 `libffmpegJNI.so`。补入 FFmpeg 6.0 原生库，将 MediaCodec 调整为优先、FFmpeg 兜底，CI 增加原生构建和 APK 缺库失败检查。隔离树 Debug/Release 构建通过；v1.1.1 (11) Release 为 `com.andy.rezeener`，17,135,873 字节，SHA-256 `3d0ee267e9c736f01fe50ff3a8baaca72f079691e3036f919244e0e047cf3b45`，证书与已发布 v1.1.0 一致。基于同一修复代码的预发布真机验证中，本地《Flower Dance》恢复声音且线控正常，进程确认打开原 M4A 并选中 `audio/alac`；已下载 FLAC《secret base ~君がくれたもの~ (10 years after Ver.)》正常播放，仍由 `c2.android.flac.decoder` 解码。因 Actions 签名 secrets 未配置，本次使用本地验签 APK 回退发布，未运行远端 CI。发布已完成：Release `470350201`（v1.1.1）仅包含 `Rezeener.apk`，标签与 `06bb0fa44917dbb5900e681fddf97876d2f92fa3` 对应，直接 API 查询确认 `draft=false`、`prerelease=false` 且 latest 为 v1.1.1。公开资产 Range 请求返回 `206`、`Content-Range: bytes 0-1023/17135873`，1024 字节及 `PK` 文件头验证通过。
 
 ## 4. 当前未决事项（后续优先处理）
 
