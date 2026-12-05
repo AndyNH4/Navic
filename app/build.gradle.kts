@@ -114,8 +114,8 @@ android {
 		applicationId = "com.andy.rezeener"
 		minSdk = libs.versions.android.minSdk.get().toInt()
 		targetSdk = libs.versions.android.targetSdk.get().toInt()
-		versionCode = 10
-		versionName = "1.1.0"
+		versionCode = 11
+		versionName = "1.1.1"
 		multiDexEnabled = true
 
 		ndk {
