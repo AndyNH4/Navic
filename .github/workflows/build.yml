@@ -51,9 +51,15 @@ jobs:
 
       - name: Prepare FFmpeg sources
         run: |
-          git clone --depth 1 --branch release/6.0 \
-            https://github.com/FFmpeg/FFmpeg.git \
-            androidx-media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
+          FFMPEG_DIR=androidx-media/libraries/decoder_ffmpeg/src/main/jni/ffmpeg
+          if [ -e "$FFMPEG_DIR/.git" ]; then
+            git -C "$FFMPEG_DIR" fetch --depth 1 https://github.com/FFmpeg/FFmpeg.git release/6.0
+            git -C "$FFMPEG_DIR" checkout --detach FETCH_HEAD
+          else
+            git clone --depth 1 --branch release/6.0 \
+              https://github.com/FFmpeg/FFmpeg.git \
+              "$FFMPEG_DIR"
+          fi
 
       - name: Install native build tools
         run: |
