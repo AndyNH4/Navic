@@ -40,13 +40,55 @@ interface SongDao {
 	suspend fun getSongById(songId: String): SongEntity?
 
 	@Upsert
-	suspend fun insertSong(song: SongEntity)
+	suspend fun upsertSong(song: SongEntity)
 
 	@Upsert
-	suspend fun insertSongs(songs: List<SongEntity>)
+	suspend fun upsertSongs(songs: List<SongEntity>)
 
 	@Insert(onConflict = OnConflictStrategy.IGNORE)
-	suspend fun insertSongsIgnoringConflicts(songs: List<SongEntity>)
+	suspend fun insertSongsIgnoringConflictsInternal(songs: List<SongEntity>)
+
+	@Transaction
+	suspend fun insertSong(song: SongEntity) {
+		upsertSong(song)
+		normalizeAlbumCoverArt(listOf(song.songId))
+	}
+
+	@Transaction
+	suspend fun insertSongs(songs: List<SongEntity>) {
+		upsertSongs(songs)
+		normalizeAlbumCoverArtInChunks(songs.map { it.songId })
+	}
+
+	@Transaction
+	suspend fun insertSongsIgnoringConflicts(songs: List<SongEntity>) {
+		insertSongsIgnoringConflictsInternal(songs)
+		normalizeAlbumCoverArtInChunks(songs.map { it.songId })
+	}
+
+	suspend fun normalizeAlbumCoverArtInChunks(songIds: List<String>) {
+		songIds.distinct().chunked(COVER_ART_UPDATE_CHUNK_SIZE).forEach {
+			normalizeAlbumCoverArt(it)
+		}
+	}
+
+	@Query(
+		"""
+		UPDATE SongEntity
+		SET coverArtId = (
+			SELECT coverArtId FROM AlbumEntity
+			WHERE AlbumEntity.albumId = SongEntity.belongsToAlbumId
+		)
+		WHERE songId IN (:songIds)
+			AND EXISTS (
+				SELECT 1 FROM AlbumEntity
+				WHERE AlbumEntity.albumId = SongEntity.belongsToAlbumId
+					AND AlbumEntity.coverArtId IS NOT NULL
+					AND TRIM(AlbumEntity.coverArtId) != ''
+			)
+		"""
+	)
+	suspend fun normalizeAlbumCoverArt(songIds: List<String>)
 
 	@Query("SELECT * FROM SongEntity")
 	suspend fun getAllSongs(): List<SongEntity>
@@ -204,5 +246,9 @@ interface SongDao {
 				deleteSong(localId)
 			}
 		}
+	}
+
+	private companion object {
+		const val COVER_ART_UPDATE_CHUNK_SIZE = 500
 	}
 }

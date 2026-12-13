@@ -18,6 +18,11 @@ import paige.navic.data.database.entity.AlbumEntity
 import paige.navic.data.database.relation.AlbumWithSongs
 import paige.navic.util.Logger
 
+data class AlbumCoverArt(
+	val albumId: String,
+	val coverArtId: String?
+)
+
 @Dao
 interface AlbumDao {
 	@Transaction
@@ -43,6 +48,9 @@ interface AlbumDao {
 	@Transaction
 	@Query("SELECT * FROM AlbumEntity WHERE albumId = :albumId LIMIT 1")
 	suspend fun getAlbumById(albumId: String): AlbumWithSongs?
+
+	@Query("SELECT albumId, coverArtId FROM AlbumEntity WHERE albumId IN (:albumIds)")
+	suspend fun getCoverArtByIds(albumIds: List<String>): List<AlbumCoverArt>
 
 	@Query("SELECT EXISTS(SELECT 1 FROM AlbumEntity WHERE albumId = :albumId AND starredAt IS NOT NULL)")
 	suspend fun isAlbumStarred(albumId: String): Boolean

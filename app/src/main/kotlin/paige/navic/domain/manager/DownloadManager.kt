@@ -10,6 +10,7 @@ import android.content.Context
 import coil3.ImageLoader
 import coil3.request.CachePolicy
 import coil3.request.ImageRequest
+import coil3.request.SuccessResult
 import coil3.size.Size
 import dev.zt64.subsonic.api.model.SubsonicException
 import dev.zt64.subsonic.api.model.SubsonicResponse
@@ -25,9 +26,11 @@ import io.ktor.http.HttpMethod
 import kotlinx.collections.immutable.toImmutableList
 import kotlinx.coroutines.CancellationException
 import kotlinx.coroutines.CoroutineScope
+import kotlinx.coroutines.Deferred
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.Job
 import kotlinx.coroutines.SupervisorJob
+import kotlinx.coroutines.async
 import kotlinx.coroutines.channels.Channel
 import kotlinx.coroutines.flow.Flow
 import kotlinx.coroutines.flow.MutableStateFlow
@@ -130,6 +133,9 @@ class DownloadManager(
 	private var completedSongsDownloaded = 0
 
 	private val pinnedSyncMutex = Mutex()
+
+	private val coverArtTasksMutex = Mutex()
+	private val coverArtTasks = mutableMapOf<String, Deferred<Unit>>()
 
 	private suspend fun updateDownloadNotification() {
 		if (totalSongsToDownload == 0) return
@@ -377,6 +383,13 @@ class DownloadManager(
 					downloadDao.deleteDownload(songId)
 				}
 			}
+
+			val coverJobs = coverArtTasksMutex.withLock {
+				val jobs = coverArtTasks.values.toList()
+				coverArtTasks.clear()
+				jobs
+			}
+			coverJobs.forEach { it.cancel() }
 		}
 	}
 
@@ -456,7 +469,6 @@ class DownloadManager(
 			downloadDao.insertDownload(DownloadEntity(song.id, DownloadStatus.DOWNLOADING, 0f))
 
 			cacheCoverArt(song.coverArtId)
-			cacheAlbumCoverArt(song.albumId)
 			cacheLyrics(song)
 			downloadAudioFile(song)
 
@@ -472,13 +484,36 @@ class DownloadManager(
 	}
 
 	private suspend fun cacheCoverArt(coverId: String?) {
-		if (coverId == null) return
+		if (coverId.isNullOrBlank()) return
+
+		val task = coverArtTasksMutex.withLock {
+			coverArtTasks[coverId] ?: scope.async {
+				cacheCoverArtInternal(coverId)
+			}.also { newTask ->
+				coverArtTasks[coverId] = newTask
+				newTask.invokeOnCompletion {
+					scope.launch {
+						coverArtTasksMutex.withLock {
+							if (coverArtTasks[coverId] === newTask) {
+								coverArtTasks.remove(coverId)
+							}
+						}
+					}
+				}
+			}
+		}
+		task.await()
+	}
+
+	private suspend fun cacheCoverArtInternal(coverId: String) {
+		imageLoader.diskCache?.openSnapshot(coverId)?.use {
+			Logger.i("DownloadManager", "cover art already cached for $coverId")
+			return
+		}
 
 		Logger.i("DownloadManager", "caching cover art for $coverId")
-		val coverArtUrl = sessionManager.getCoverArtUrl(coverId)
-
 		val imageRequest = ImageRequest.Builder(coilPlatformContext)
-			.data(coverArtUrl)
+			.data(sessionManager.getCoverArtUrl(coverId))
 			.size(Size.ORIGINAL)
 			.memoryCacheKey(coverId)
 			.diskCacheKey(coverId)
@@ -486,24 +521,11 @@ class DownloadManager(
 			.memoryCachePolicy(CachePolicy.DISABLED)
 			.build()
 
-		imageLoader.execute(imageRequest)
-		Logger.i("DownloadManager", "cached cover art for $coverId")
-	}
-
-	private suspend fun cacheAlbumCoverArt(albumId: String?) {
-		if (albumId == null) return
-
-		try {
-			val albumWithSongs = albumDao.getAlbumById(albumId)
-			val albumCoverId = albumWithSongs?.album?.coverArtId
-
-			if (albumCoverId != null) {
-				Logger.i("DownloadManager", "Found album cover $albumCoverId for album $albumId")
-				cacheCoverArt(albumCoverId)
-			}
-		} catch (e: Exception) {
-			if (e is CancellationException) throw e
-			Logger.e("DownloadManager", "Failed to cache album cover art for album $albumId", e)
+		val result = imageLoader.execute(imageRequest)
+		if (result is SuccessResult) {
+			Logger.i("DownloadManager", "cached cover art for $coverId")
+		} else {
+			Logger.w("DownloadManager", "could not cache cover art for $coverId")
 		}
 	}
 

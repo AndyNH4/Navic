@@ -255,7 +255,7 @@ class AndroidMediaPlayerViewModel(
 			?.takeIf { it.id == mediaItem?.mediaId }
 			?: return
 		val artworkId = mediaItem?.mediaMetadata?.artworkUri?.getQueryParameter("id")
-		val displaySong = if (artworkId != null && artworkId != currentSong.coverArtId) {
+		val displaySong = if (currentSong.coverArtId.isNullOrBlank() && artworkId != null) {
 			currentSong.copy(coverArtId = artworkId)
 		} else {
 			currentSong

@@ -94,7 +94,7 @@ fun ShareListScreenItem(
 			modifier = modifier,
 			leadingContent = {
 				CoverArt(
-					coverArtId = share.items.firstOrNull()?.coverArtId,
+					coverArtId = share.coverArtId,
 					modifier = Modifier.size(60.dp),
 					shape = preferenceManager.coverArtShape.decreasedShape
 				)

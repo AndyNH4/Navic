@@ -16,6 +16,7 @@ import paige.navic.data.database.entity.SongEntity
 import paige.navic.data.database.mapper.toEntity
 import paige.navic.data.network.NavidromeApiClient
 import paige.navic.data.network.NavidromeScrobble
+import paige.navic.domain.repository.SongArtworkResolver
 import paige.navic.util.Logger
 import kotlin.time.Duration
 import kotlin.time.Instant
@@ -25,7 +26,8 @@ class PlayHistorySyncManager(
 	private val songDao: SongDao,
 	private val sessionManager: SessionManager,
 	private val preferenceManager: PreferenceManager,
-	private val navidromeApiClient: NavidromeApiClient
+	private val navidromeApiClient: NavidromeApiClient,
+	private val songArtworkResolver: SongArtworkResolver
 ) {
 	private val syncMutex = Mutex()
 
@@ -97,7 +99,7 @@ class PlayHistorySyncManager(
 		if (cache.containsKey(songId)) return cache[songId]
 
 		val song = try {
-			sessionManager.api.getSong(songId).toEntity()
+			sessionManager.api.getSong(songId).toEntity().let { songArtworkResolver.resolveEntity(it) }
 		} catch (e: CancellationException) {
 			throw e
 		} catch (e: Exception) {

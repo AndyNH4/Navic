@@ -16,6 +16,7 @@ import paige.navic.data.database.dao.AlbumDao
 import paige.navic.data.database.dao.ArtistAliasDao
 import paige.navic.data.database.dao.ArtistDao
 import paige.navic.data.database.dao.ArtistGroupDao
+import paige.navic.data.database.dao.CoverArtMigrationDao
 import paige.navic.data.database.dao.DownloadDao
 import paige.navic.data.database.dao.GenreDao
 import paige.navic.data.database.dao.LyricDao
@@ -30,6 +31,7 @@ import paige.navic.data.database.entity.ArtistAliasEntity
 import paige.navic.data.database.entity.ArtistEntity
 import paige.navic.data.database.entity.ArtistGroupEntity
 import paige.navic.data.database.entity.ArtistGroupMemberEntity
+import paige.navic.data.database.entity.CoverArtMigrationEntity
 import paige.navic.data.database.entity.DownloadEntity
 import paige.navic.data.database.entity.GenreEntity
 import paige.navic.data.database.entity.LyricEntity
@@ -42,13 +44,14 @@ import paige.navic.data.database.entity.SonicSimilarityEntity
 import paige.navic.data.database.entity.SyncActionEntity
 
 @Database(
-	version = 25,
+	version = 26,
 	entities = [
 		AlbumEntity::class,
 		ArtistAliasEntity::class,
 		ArtistEntity::class,
 		ArtistGroupEntity::class,
 		ArtistGroupMemberEntity::class,
+		CoverArtMigrationEntity::class,
 		DownloadEntity::class,
 		GenreEntity::class,
 		LyricEntity::class,
@@ -67,6 +70,7 @@ abstract class CacheDatabase : RoomDatabase() {
 	abstract fun artistAliasDao(): ArtistAliasDao
 	abstract fun artistDao(): ArtistDao
 	abstract fun artistGroupDao(): ArtistGroupDao
+	abstract fun coverArtMigrationDao(): CoverArtMigrationDao
 	abstract fun downloadDao(): DownloadDao
 	abstract fun genreDao(): GenreDao
 	abstract fun lyricDao(): LyricDao

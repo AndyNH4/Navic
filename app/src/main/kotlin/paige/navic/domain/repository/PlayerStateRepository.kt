@@ -18,14 +18,15 @@ import paige.navic.ui.core.PlayerUiState
 import paige.navic.util.Logger
 
 class PlayerStateRepository(
-	private val preferences: DataStore<Preferences>
+	private val preferences: DataStore<Preferences>,
+	private val songArtworkResolver: SongArtworkResolver
 ) {
 	private val json = Json {
 		ignoreUnknownKeys = true
 	}
 
 	val state: Flow<PlayerUiState> = preferences.data.map {
-		try {
+		val savedState = try {
 			json.decodeFromString<PlayerUiState>(
 				it[KEY_STATE] ?: return@map PlayerUiState()
 			)
@@ -36,6 +37,18 @@ class PlayerStateRepository(
 			Logger.e("PlayerStateRepository", "failed to read state", ex)
 			PlayerUiState()
 		}
+		resolveArtwork(savedState)
+	}
+
+	private suspend fun resolveArtwork(state: PlayerUiState): PlayerUiState {
+		val queue = songArtworkResolver.resolve(state.queue)
+		val currentSong = state.currentSong?.let { songArtworkResolver.resolve(it) }
+		val currentCollection = state.currentCollection?.let { songArtworkResolver.resolve(it) }
+		return state.copy(
+			queue = queue,
+			currentSong = currentSong,
+			currentCollection = currentCollection
+		)
 	}
 
 	suspend fun setState(value: PlayerUiState) {

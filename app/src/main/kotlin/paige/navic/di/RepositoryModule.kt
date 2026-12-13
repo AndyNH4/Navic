@@ -23,6 +23,7 @@ import paige.navic.domain.repository.PlaylistRepository
 import paige.navic.domain.repository.RadioRepository
 import paige.navic.domain.repository.SearchRepository
 import paige.navic.domain.repository.ShareRepository
+import paige.navic.domain.repository.SongArtworkResolver
 import paige.navic.domain.repository.SongRepository
 import paige.navic.domain.repository.SonicSimilarityRepository
 import paige.navic.domain.repository.TunedInRepository
@@ -41,6 +42,7 @@ val repositoryModule = module {
 	singleOf(::RadioRepository)
 	singleOf(::SearchRepository)
 	singleOf(::ShareRepository)
+	singleOf(::SongArtworkResolver)
 	singleOf(::SongRepository)
 	singleOf(::SonicSimilarityRepository)
 	singleOf(::TunedInRepository)

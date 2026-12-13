@@ -18,5 +18,6 @@ fun ApiShare.toDomainModel() = DomainShare(
 	expiresAt = expiresAt,
 	lastVisited = lastVisited,
 	visitCount = visitCount,
-	items = items
+	items = items,
+	coverArtId = items.firstOrNull()?.coverArtId
 )

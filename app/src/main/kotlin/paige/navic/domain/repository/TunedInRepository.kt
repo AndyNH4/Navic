@@ -32,7 +32,8 @@ class TunedInRepository(
 	private val songDao: SongDao,
 	private val playEventDao: PlayEventDao,
 	private val genreDao: GenreDao,
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val songArtworkResolver: SongArtworkResolver
 ) {
 	companion object {
 		const val LIST_LENGTH = 20
@@ -192,6 +193,7 @@ class TunedInRepository(
 				is DomainMixStrategy.SimilarToArtist -> {
 					val songs = sessionManager.api.getSimilarSongsID3(strategy.artistId, strategy.count)
 						.map { it.toEntity().toDomainModel() }
+						.let { songArtworkResolver.resolve(it) }
 						.shuffled()
 					songs.ifEmpty { randomSongs() }
 				}
@@ -199,6 +201,7 @@ class TunedInRepository(
 				is DomainMixStrategy.SimilarToSong -> {
 					val songs = sessionManager.api.getSimilarSongs(strategy.songId, strategy.count)
 						.map { it.toEntity().toDomainModel() }
+						.let { songArtworkResolver.resolve(it) }
 						.shuffled()
 					songs.ifEmpty { randomSongs() }
 				}

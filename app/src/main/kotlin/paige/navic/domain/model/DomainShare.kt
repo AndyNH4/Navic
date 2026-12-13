@@ -20,5 +20,6 @@ data class DomainShare(
 	val expiresAt: Instant?,
 	val lastVisited: Instant?,
 	val visitCount: Int,
-	val items: List<ApiSubsonicResource>
+	val items: List<ApiSubsonicResource>,
+	val coverArtId: String?
 )

@@ -20,7 +20,8 @@ import dev.zt64.subsonic.api.model.Album as ApiAlbum
 import dev.zt64.subsonic.api.model.Song as ApiSong
 
 class FolderRepository(
-	private val sessionManager: SessionManager
+	private val sessionManager: SessionManager,
+	private val songArtworkResolver: SongArtworkResolver
 ) {
 	suspend fun getMusicFolders(): ImmutableList<DomainFolder> = withContext(Dispatchers.IO) {
 		sessionManager.api.getDirectories()
@@ -52,16 +53,17 @@ class FolderRepository(
 
 	private suspend fun getDirectoryContent(folder: DomainFolder): DomainFolderContent {
 		val directory = sessionManager.api.getDirectory(folder.id)
+		val songs = directory.items
+			.filterIsInstance<ApiSong>()
+			.map { it.toEntity().toDomainModel() }
+			.let { songArtworkResolver.resolve(it) }
 		// child directories are reported by the server with mediaType "album"
 		return DomainFolderContent(
 			folders = directory.items
 				.filterIsInstance<ApiAlbum>()
 				.map { DomainFolder(id = it.id, name = it.name ?: it.artistName ?: it.id) }
 				.toImmutableList(),
-			songs = directory.items
-				.filterIsInstance<ApiSong>()
-				.map { it.toEntity().toDomainModel() }
-				.toImmutableList()
+			songs = songs.toImmutableList()
 		)
 	}
 }

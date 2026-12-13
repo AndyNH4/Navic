@@ -55,6 +55,72 @@ val MIGRATION_23_24 = object : Migration(23, 24) {
 	}
 }
 
+val MIGRATION_25_26 = object : Migration(25, 26) {
+	override suspend fun migrate(connection: SQLiteConnection) {
+		connection.execSQL(
+			"CREATE TABLE IF NOT EXISTS `CoverArtMigrationEntity` (" +
+				"`legacyCoverArtId` TEXT NOT NULL, " +
+				"`canonicalCoverArtId` TEXT NOT NULL, " +
+				"PRIMARY KEY(`legacyCoverArtId`, `canonicalCoverArtId`))"
+		)
+		connection.execSQL(
+			"""
+			INSERT OR IGNORE INTO CoverArtMigrationEntity (legacyCoverArtId, canonicalCoverArtId)
+			SELECT SongEntity.coverArtId, AlbumEntity.coverArtId
+			FROM SongEntity
+			INNER JOIN AlbumEntity ON AlbumEntity.albumId = SongEntity.belongsToAlbumId
+			WHERE SongEntity.coverArtId IS NOT NULL
+				AND TRIM(SongEntity.coverArtId) != ''
+				AND AlbumEntity.coverArtId IS NOT NULL
+				AND TRIM(AlbumEntity.coverArtId) != ''
+				AND SongEntity.coverArtId != AlbumEntity.coverArtId
+			""".trimIndent()
+		)
+		connection.execSQL(
+			"""
+			INSERT OR IGNORE INTO CoverArtMigrationEntity (legacyCoverArtId, canonicalCoverArtId)
+			SELECT PlayEventEntity.coverArtId, AlbumEntity.coverArtId
+			FROM PlayEventEntity
+			INNER JOIN AlbumEntity ON AlbumEntity.albumId = PlayEventEntity.albumId
+			WHERE PlayEventEntity.coverArtId IS NOT NULL
+				AND TRIM(PlayEventEntity.coverArtId) != ''
+				AND AlbumEntity.coverArtId IS NOT NULL
+				AND TRIM(AlbumEntity.coverArtId) != ''
+				AND PlayEventEntity.coverArtId != AlbumEntity.coverArtId
+			""".trimIndent()
+		)
+		connection.execSQL(
+			"""
+			UPDATE SongEntity
+			SET coverArtId = (
+				SELECT AlbumEntity.coverArtId FROM AlbumEntity
+				WHERE AlbumEntity.albumId = SongEntity.belongsToAlbumId
+			)
+			WHERE EXISTS (
+				SELECT 1 FROM AlbumEntity
+				WHERE AlbumEntity.albumId = SongEntity.belongsToAlbumId
+					AND AlbumEntity.coverArtId IS NOT NULL
+					AND TRIM(AlbumEntity.coverArtId) != ''
+			)
+			""".trimIndent()
+		)
+		connection.execSQL(
+			"""
+			UPDATE PlayEventEntity
+			SET coverArtId = (
+				SELECT AlbumEntity.coverArtId FROM AlbumEntity
+				WHERE AlbumEntity.albumId = PlayEventEntity.albumId
+			)
+			WHERE EXISTS (
+				SELECT 1 FROM AlbumEntity
+				WHERE AlbumEntity.albumId = PlayEventEntity.albumId
+					AND AlbumEntity.coverArtId IS NOT NULL
+					AND TRIM(AlbumEntity.coverArtId) != ''
+			)
+			""".trimIndent()
+		)
+	}
+}
 
 val MIGRATION_24_25 = object : Migration(24, 25) {
 	override suspend fun migrate(connection: SQLiteConnection) {

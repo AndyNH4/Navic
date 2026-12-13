@@ -44,8 +44,8 @@ class CollectionRepository(
 		when (val collection = getLocalData(collectionId)) {
 			is DomainAlbum -> {
 				val album = sessionManager.api.getAlbum(collection.id)
-				songDao.updateSongsByAlbumId(album.id, album.songs.map { it.toEntity() })
 				albumDao.insertAlbum(album.toEntity())
+				songDao.updateSongsByAlbumId(album.id, album.songs.map { it.toEntity() })
 				albumDao.getAlbumById(album.id)!!.toDomainModel()
 				downloadManager.syncPinnedCollectionDownload(album.id)
 			}
