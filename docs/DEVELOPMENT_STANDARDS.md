@@ -98,9 +98,12 @@
 
 ### 发布前
 
-- 顺序执行 `:app:assembleDebug` 和 `:app:assembleRelease`。
-- 验证 APK 的 applicationId、版本和签名；按 `AGENTS.md` 的标签 CI、草稿 Release 流程发布。
-- 记录实际验证的设备和服务器版本；没有设备时明确保留真机场景，不能用编译通过替代。
+- 先核对发布范围、远端基线和目标标签，审阅 `git status` / `git diff --check`；不得混入本机镜像补丁、密钥、构建输出或未经确认的改动。仓库外文件不得声称已随 Navic 发布。
+- 顺序执行 `:app:assembleDebug` 和 `:app:assembleRelease`，不得并发；每个任务预留至少 30 分钟，守护进程启动阶段超时不等于代码编译失败。
+- 用 `aapt` 验证 applicationId 和版本，用 `apksigner` 验签并比较上一正式版证书 SHA-256；不一致必须停止发布。记录 APK 的 SHA-256 和大小。
+- 预检 GitHub Actions 签名 secrets 的名称，不读取值。只有 secrets 缺失或发布渠道不可用才允许按 `AGENTS.md` 使用本地签名 APK 回退；不得用回退掩盖编译、测试或 Lint 失败，不得重复上传资产。
+- 发布后检查 `releases/latest` 的版本、草稿状态、资产名称和大小，并用 Range 请求验证公网可下载及 APK 文件头。
+- 记录实际验证的设备、服务器、构建、签名和发布路径；没有设备时明确保留真机场景，不能用编译通过替代。
 
 ### 艺术家元数据最低手工验收矩阵
 

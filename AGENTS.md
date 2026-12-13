@@ -63,18 +63,39 @@ Kotlin（100%）+ Jetpack Compose（Material 3 Expressive）+ media3/ExoPlayer 1
 
 ## 发布流程（每次发版）
 
-统一使用**标签触发 CI、草稿审核后发布**的流程，不再并行维护一套手动上传步骤。
+默认使用**标签触发 CI、草稿审核后发布**。每次发版必须完整执行以下检查，不得把上一次的环境、签名或验证结果当作本次结果。
 
-仓库需预先配置 Actions secrets：`KEYSTORE`（签名密钥库的 base64 内容）、`KEY_ALIAS`、`KEY_PASSWORD`、`KEYSTORE_PASSWORD`。CI 会在 Gradle 构建前检查四项是否存在，并用 `keytool` 验证密钥库和别名；缺失或无效时立即失败，不再进入长时间构建。
+### 1. 发布前检查
 
-1. `app/build.gradle.kts` 改 `versionName`/`versionCode`（递增），同步更新 `docs/DEVELOPMENT_LOG.md` 与本文件状态；新功能必须补齐英文/简中/繁中。
-2. 顺序运行 `./gradlew :app:assembleDebug` 和 `./gradlew :app:assembleRelease`。Release 产物为 `app/build/outputs/apk/release/Rezeener.apk`（`keystore.properties` 或 CI 签名环境变量提供签名，**密钥库文件勿提交、务必备份**）。
-3. 验证 APK 的 `applicationId`、版本号与签名：`apksigner verify --print-certs app/build/outputs/apk/release/Rezeener.apk`。
-4. 按功能提交改动，**排除本机 `gradle/wrapper/gradle-wrapper.properties` 镜像补丁**；`git push Navic main`，创建 `v<versionName>` 标签并推送标签。
-5. 标签触发 `.github/workflows/build.yml`：构建标准版与 F-Droid 版，产出 `Rezeener.apk` / `Rezeener.fdroid.apk`，并创建同标签的**草稿 Release**。Release 只附标准版 `Rezeener.apk`，F-Droid 版保留为 Actions artifact，避免应用内更新器误选变体。检查 Actions 与资产后，在草稿中整理中文更新日志并正式发布；不要重复手动上传同名资产。
-6. 发布后确认 `api.github.com/repos/AndyNH4/Navic/releases/latest` 返回新版本且资产可下载。应用内更新检查读取该接口；只有非草稿、非预发布的 Release 才会成为 latest。
+1. **核定范围**：先运行 `git status -sb`、`git diff --stat` 和 `git diff --check`，确认本次包含哪些功能和文档，不得未经核对直接 `git add .`。本机 `gradle/wrapper/gradle-wrapper.properties` 镜像补丁、密钥库、凭证和构建输出不得提交。根目录 `requirements.md` 不属于 Navic 仓库，不能声称它已随 Navic 发布。
+2. **核对远端与版本**：确认 `main` 与 `Navic/main` 的基线一致，目标标签在本地和远端均不存在；推送目标是 `Navic`（`AndyNH4/Navic`），不是上游 `origin`。按语义化版本更新 `app/build.gradle.kts` 的 `versionName`，并递增 `versionCode`，同步更新 `docs/DEVELOPMENT_LOG.md` 与本文件状态。
+3. **检查文案与状态**：英文、简中、繁中 XML 均可解析，新增功能键完整；`app_name` 统一不翻译，不作为缺失项。构建通过、真机已验证和已发布必须分别记录，未执行的真实服务器、迁移或设备场景不得写成已验收。
+4. **预检签名与发布渠道**：只检查 `keystore.properties`、`rezeener-release.keystore` 是否存在，不输出内容。通过 GitHub API 检查 Actions secrets 的名称是否包含 `KEYSTORE`、`KEY_ALIAS`、`KEY_PASSWORD`、`KEYSTORE_PASSWORD`，不得读取或打印 secret 值。`gh` CLI 不是必需条件；没有时使用 GitHub API 和现有凭据，不在日志中输出 token。
 
-若 CI 不可用，唯一回退是复用第 2 步的本地签名 APK，在同一标签的草稿中上传 `Rezeener.apk`，再按第 5–6 步发布与验证。
+### 2. 本地构建与验签
+
+1. 顺序运行 `./gradlew :app:assembleDebug` 和 `./gradlew :app:assembleRelease`，**不得并发运行 Gradle**。本机冷启动、依赖解析和 R8 可能分别耗时数分钟到十余分钟，每个构建任务预留至少 30 分钟；只显示 `Starting a Gradle Daemon` 不等于代码编译失败。超时后先确认旧任务已结束并用 `./gradlew --status` 检查，再决定是否重试。
+2. Release 产物为 `app/build/outputs/apk/release/Rezeener.apk`。用 `aapt dump badging` 验证 `applicationId = com.andy.rezeener`、目标 `versionName` 和 `versionCode`，用 `apksigner verify --print-certs` 验签。**证书 SHA-256 必须与上一正式版一致**，不一致时停止发布并检查密钥库，不得作为更新包推出。记录本次 APK 的 SHA-256 和文件大小。
+3. 构建后再次检查 `git status` 和新增文件，排除构建输出、临时日志及调试文件。项目没有自动化测试时，只能写构建和实际执行过的检查通过，不能声称全部场景已验收。
+
+### 3. 提交、推送与网络异常
+
+1. 按功能拆分英文 Conventional Commits，再创建独立 `chore: release v<versionName>` 提交。推送 `main` 后创建并推送 `v<versionName>` 标签；不得在构建或验签失败时打发布标签。
+2. 网络重试前分别检查本地提交/标签和远端 `main`/标签，确认上一次停在哪一步，**不得盲目重复整条命令**，避免重复标签、重复 Release 或重复资产。
+3. `github.com` HTTPS 不可达但 `api.github.com` 可用时，可使用 GitHub 官方 SSH 通道。主机密钥必须来自 `https://api.github.com/meta` 并核对指纹，使用临时 `known_hosts` 后删除；禁止关闭主机密钥验证，禁止通过第三方代理推送或向第三方域名发送 GitHub 凭据。
+
+### 4. CI 草稿与限定回退
+
+- **正常路径**：四项签名 secrets 均有效时，标签触发 `.github/workflows/build.yml`，构建标准版与 F-Droid 版并创建同标签草稿。Release 只附标准版 `Rezeener.apk`；`Rezeener.fdroid.apk` 仅保留为 Actions artifact。检查 CI 和草稿资产后整理中文更新日志并正式发布。
+- **限定回退**：仅当签名 secrets 缺失或 CI 发布渠道不可用时，复用第 2 步已验签的本地 APK，通过 GitHub API 创建同标签草稿并上传 `Rezeener.apk`，再正式发布。不得上传本机密钥到 GitHub 或第三方，除非用户另行明确授权。回退不补发 F-Droid 产物。
+- **禁止掩盖构建失败**：若 CI 因编译、测试、Lint、APK 构建或其他业务任务失败，先查明并处理原因，不得直接上传本地 APK 绕过。secrets 已存在但无效时应修正配置，不按缺失回退。手动上传前必须检查草稿及现有资产，不得重复上传同名 APK；CI 已产出资产时不得再走本地回退。
+
+### 5. 正式发布与发布后验证
+
+1. 发布前确认中文更新日志包含功能、修复、验证证据和未验证边界；OriginOS 等预研内容不得写成已支持功能。
+2. 发布后确认 `https://api.github.com/repos/AndyNH4/Navic/releases/latest` 返回目标版本，`draft=false`、`prerelease=false`，且只有预期的 `Rezeener.apk`。应用内更新依赖该接口。
+3. 对公开资产执行 Range 下载（如 `bytes=0-1023`），确认返回 `206`、文件大小一致且 APK/ZIP 文件头为 `PK`，不能只检查 Release 页面存在。
+4. 在 `docs/DEVELOPMENT_LOG.md` 记录构建、验签、CI 或回退路径、发布结果和未验证项。删除临时 `known_hosts` 等文件，最终 `git status` 应只剩明确保留的本机改动。
 
 ## 多 Agent 协作建议
 
@@ -84,18 +105,18 @@ Kotlin（100%）+ Jetpack Compose（Material 3 Expressive）+ media3/ExoPlayer 1
 - 每个任务结束必须 `./gradlew :app:assembleDebug` 验证 + 中文词条补齐 + 按功能拆 commit（英文 conventional commits）
 - 真机验证优先；无真机时至少做解析器/迁移等可本地自验的部分
 
-## 当前功能状态（截至 v1.1.1）
+## 当前功能状态（截至 v1.1.2）
 
 另见：[开发日志](docs/DEVELOPMENT_LOG.md)（逐项改动结果与遗留风险）与 [开发标准](docs/DEVELOPMENT_STANDARDS.md)（完成定义、代码/数据/UI/验证/交付标准）。
 
 - **连接**：主备双 URL 故障转移、启动自动探测、服务器不可达自动离线/恢复、代理/自定义头/SSL；连接与同步设置集中管理
 - **播放**：双腿 crossfade（等功率）、均衡器（按会话双挂）、ReplayGain、变速、睡眠定时、FFmpeg ALAC/FLAC 原生解码（MediaCodec 优先、FFmpeg 兜底；需 `android-libs`，CI 自动构建）
 - **投屏**：Chromecast（setPlayer 热切换）
-- **离线**：离线下载/全库下载、离线模糊搜索、收藏集 pin 自动下载新增歌曲、孤儿下载记录恢复
+- **离线**：离线下载/全库下载、离线模糊搜索、收藏集 pin 自动下载新增歌曲、孤儿下载记录恢复；歌曲/专辑封面缓存去重与 CacheDatabase v26 迁移已在模拟器验证，冷缓存并发下载与小组件待回归
 - **浏览**：专辑/艺术家/曲目/歌单/流派/电台/文件夹/最爱（分段+排序+滑动+下载全部）；最爱专辑/艺术家支持独立网格/列表模式并复用公共响应式组件
 - **艺术家元数据**：歌曲/专辑多艺术家字段与逐个导航、合作艺术家开关；MusicBrainz ID 自动/手工艺术家分组；自定义 BCP 47 多语言别名、固定/自动显示名、主身份管理、在线/离线别名搜索及 CacheDatabase v25 迁移已随 v1.1.0 发布，真实服务器、迁移与设备验收仍在继续。旧服务器回退、分组作品查询、查看全部及成员收藏已补强；歌曲署名本地化、统计和系统媒体表面的统一身份解析仍待补齐。需求见根目录 [requirements.md](../requirements.md) 的 2.11 节
 - **发现**：Tuned In 7 种混音、AudioMuse-AI 相似推荐（本地缓存、离线回退、已下载歌曲预取与缓存管理）
-- **统计**：本地播放事件热力图、连续打卡、Top 榜
+- **统计**：本地播放事件热力图、连续打卡、Top 榜；服务端播放历史按 ID 增量同步与同秒去重
 - **歌词**：逐字卡拉 OK（方/尖括号两种格式）、`[tr]` 双语（宽容配对 + 强制刷新）、逐字放大；独立歌词设置页管理来源、翻译和动态效果
 - **其他**：书签续播（服务端）、语音搜索、响应式桌面小组件（正在播放/队列/快捷播放）、Android Auto、完整简繁中文
 - **系统媒体预研**：OriginOS 6 标准通知模板与原子随身听准入已实测，当前系统音源不识别 Rezeener；优先等待 OriginOS 7 音源管理验证，不代表已支持原子岛

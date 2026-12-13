@@ -1,6 +1,6 @@
 # Rezeener 构建环境说明（Windows / 国内网络）
 
-Navic 在本机编译需要以下一次性环境配置（2026-10 验证通过，`./gradlew :app:assembleDebug` 全量约 10 分钟）。
+Navic 在本机编译需要以下一次性环境配置。2026-11 发布 v1.1.0 时实测 Debug 为 7m27s、Release 为 11m38s；冷启动和 R8 可能更慢，构建任务应预留至少 30 分钟。
 
 ## 1. Gradle 发行版镜像
 
@@ -70,5 +70,25 @@ cd Navic && ./gradlew :app:assembleRelease
 ```
 
 - 签名配置优先读 `keystore.properties`，也兼容 CI 环境变量（`SIGNING_STORE_FILE` / `SIGNING_STORE_PASSWORD` / `SIGNING_KEY_ALIAS` / `SIGNING_KEY_PASSWORD`）。
-- 验证签名：`"E:\Android\Sdk\build-tools\37.0.0\apksigner.bat" verify --print-certs app/build/outputs/apk/release/Rezeener.apk`。
-- 正式发布统一走标签触发 CI、草稿审核后发布的流程；标准版与 F-Droid 产物名分别为 `Rezeener.apk` 和 `Rezeener.fdroid.apk`。完整步骤见 [AGENTS.md](../AGENTS.md#发布流程每次发版)。
+- 同时验证身份、版本和签名，并与上一正式版比较证书 SHA-256：
+
+```bash
+"/e/Android/Sdk/build-tools/37.0.0/aapt.exe" dump badging app/build/outputs/apk/release/Rezeener.apk
+"/e/Android/Sdk/build-tools/37.0.0/apksigner.bat" verify --print-certs app/build/outputs/apk/release/Rezeener.apk
+sha256sum app/build/outputs/apk/release/Rezeener.apk
+```
+
+- 正式发布默认走标签触发 CI、草稿审核后发布；签名 secrets 缺失或发布渠道不可用时才使用本地签名 APK 回退。标准版与 F-Droid 产物名分别为 `Rezeener.apk` 和 `Rezeener.fdroid.apk`，Release 只附标准版。完整步骤和回退边界见 [AGENTS.md](../AGENTS.md#发布流程每次发版)。
+
+## 9. 发布常见故障处理
+
+| 现象 | 处理规则 |
+|---|---|
+| 长时间只有 `Starting a Gradle Daemon` 或任务约 5 分钟超时 | 不把它当成代码错误，不并发重启；每个构建预留至少 30 分钟，旧任务结束后用 `./gradlew --status` 检查再重试 |
+| 标签 CI 在 `Check release signing inputs` 失败 | 发布前只读取 secret 名称预检；缺失时使用已验签的本地 APK 回退，不上传本机密钥，也不重复等待同一失败任务 |
+| 本机没有 `gh` CLI | 使用 GitHub API 和已有凭据完成草稿、上传、发布及验证，不为发布临时引入新依赖，不输出 token |
+| `github.com:443` 不可达，但 `api.github.com` 可用 | 可使用 GitHub 官方 SSH；从官方 `/meta` 获取主机密钥并核对指纹，临时 `known_hosts` 用后删除。禁止关闭主机验证或经第三方代理推送 |
+| 推送、打标签或上传中断 | 先查本地提交/标签、远端分支/标签、Actions 和草稿资产，再从断点继续，不盲目重复整条发布命令 |
+| 新 APK 证书与上一正式版不同 | 立即停止发布并检查密钥库；不得让用户遇到无法覆盖安装后才处理 |
+| 草稿已有 APK 或 CI 已上传资产 | 先核对名称、大小和来源，不重复上传；Release 只保留 `Rezeener.apk`，F-Droid APK 只作 Actions artifact |
+| 根目录 `requirements.md` 需要同步 | 它不在 Navic Git 仓库中，不能随 Navic 提交或 Release 发布；交付说明必须单独注明，不得写成已同步 |
