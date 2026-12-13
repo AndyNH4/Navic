@@ -61,6 +61,9 @@ jobs:
               "$FFMPEG_DIR"
           fi
 
+      - name: Setup Android SDK
+        uses: android-actions/setup-android@v3
+
       - name: Install native build tools
         run: |
           sdkmanager "ndk;28.2.13676358" "cmake;3.22.1"
