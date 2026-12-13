@@ -503,7 +503,7 @@
     <string name="action_clear_statistics">清空听歌统计</string>
     <string name="option_navidrome_enhancement">Navidrome 增强功能</string>
     <string name="option_sync_server_play_history">同步服务器播放记录</string>
-    <string name="action_sync_server_play_history">从服务器同步播放记录</string>
+    <string name="action_sync_server_play_history">同步播放记录</string>
     <string name="info_navidrome_enhancement_not_detected">未检测到 Navidrome 增强</string>
     <string name="info_navidrome_enhancement_enabled">%1$s · 增强已启用</string>
     <string name="info_navidrome_enhancement_disabled">%1$s · 增强已停用</string>

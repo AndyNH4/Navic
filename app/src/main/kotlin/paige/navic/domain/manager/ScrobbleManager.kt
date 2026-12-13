@@ -16,6 +16,7 @@ import paige.navic.data.database.entity.SyncActionType
 import paige.navic.data.network.SubsonicScrobbleApi
 import kotlin.time.Clock
 import kotlin.time.Duration.Companion.seconds
+import kotlin.time.Instant
 
 interface ScrobblePlayerSource {
 	val currentPosition: Long
@@ -93,29 +94,28 @@ class ScrobbleManager(
 		val isValidSong = duration >= preferenceManager.minDurationToScrobble * 1000
 
 		if (isValidSong && playedEnoughPercent) {
-			scrobbleSubmission(currentMediaId)
-			currentMediaId?.let { playHistoryManager.recordPlay(it) }
+			val playedAt = Instant.fromEpochSeconds(Clock.System.now().epochSeconds)
+			scrobbleSubmission(currentMediaId, playedAt)
+			currentMediaId?.let { playHistoryManager.recordPlay(it, playedAt) }
 			hasScrobbledCurrent = true
 		}
 	}
 
-	private fun scrobbleSubmission(songId: String?) {
+	private fun scrobbleSubmission(songId: String?, playedAt: Instant) {
 		if (!preferenceManager.enableScrobbling || songId == null) return
 
 		scope.launch(Dispatchers.IO) {
-			val currentTime = Clock.System.now()
-
 			if (connectivityManager.isOnline.value) {
 				val result = subsonicScrobbleApi.scrobble(
 					songId,
-					time = currentTime,
+					time = playedAt,
 					submission = true
 				)
 				if (result.isFailure) {
-					syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, currentTime)
+					syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, playedAt)
 				}
 			} else {
-				syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, currentTime)
+				syncManager.enqueueAction(SyncActionType.SCROBBLE, songId, playedAt)
 			}
 		}
 	}

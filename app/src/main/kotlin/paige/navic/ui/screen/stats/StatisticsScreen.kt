@@ -65,9 +65,9 @@ import paige.navic.R
 import paige.navic.di.LocalBottomBarScrollManager
 import paige.navic.di.LocalNavStack
 import paige.navic.di.LocalSizeClass
-import paige.navic.domain.manager.PlayHistorySyncManager
 import paige.navic.domain.manager.PreferenceManager
 import paige.navic.domain.manager.SnackBarManager
+import paige.navic.domain.manager.SyncManager
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.settings.BottomBarVisibilityMode
 import paige.navic.icons.Icons
@@ -100,7 +100,7 @@ fun StatisticsScreen(
 	nested: Boolean = false
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
-	val playHistorySyncManager = koinInject<PlayHistorySyncManager>()
+	val syncManager = koinInject<SyncManager>()
 	val snackBarManager = koinInject<SnackBarManager>()
 	val scope = rememberCoroutineScope()
 	val viewModel = koinViewModel<StatisticsViewModel>()
@@ -137,7 +137,7 @@ fun StatisticsScreen(
 					onClick = {
 						menuExpanded = false
 						scope.launch {
-							playHistorySyncManager.syncFromServer()
+							syncManager.syncPlayHistory()
 								.onSuccess {
 									snackBarManager.notify(R.string.notice_server_play_history_synced, it)
 								}

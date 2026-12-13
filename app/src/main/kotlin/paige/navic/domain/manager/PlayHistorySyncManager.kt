@@ -47,34 +47,47 @@ class PlayHistorySyncManager(
 	}
 
 	private suspend fun importServerHistory(): Int {
-		val fromSeconds = playEventDao.getLatestServerPlayedAt()?.epochSeconds
-			?.let { (it - 1).coerceAtLeast(0) }
+		val source = playHistorySyncSource()
+		val lastServerId = preferenceManager.serverPlayHistorySyncCursor
+			.takeIf { preferenceManager.serverPlayHistorySyncSource == source } ?: 0L
 		val fetchedSongs = mutableMapOf<String, SongEntity?>()
+		var highestServerId = lastServerId
 		var start = 0
 		var importedCount = 0
 
 		while (true) {
 			val scrobbles = navidromeApiClient.getScrobbles(
-				fromSeconds = fromSeconds,
 				start = start,
 				end = start + PAGE_SIZE
 			).getOrThrow()
 			if (scrobbles.isEmpty()) break
 
-			val localSongs = songDao.getSongsByIds(scrobbles.map { it.mediaFileId })
-				.associateBy { it.songId }
-			val events = scrobbles.map { scrobble ->
-				val song = localSongs[scrobble.mediaFileId]
-					?: fetchSong(scrobble.mediaFileId, fetchedSongs)
-				scrobble.toPlayEvent(song)
+			val newScrobbles = scrobbles.filter { it.id > lastServerId }
+			if (newScrobbles.isNotEmpty()) {
+				val localSongs = songDao.getSongsByIds(newScrobbles.map { it.mediaFileId })
+					.associateBy { it.songId }
+				val events = newScrobbles.map { scrobble ->
+					val song = localSongs[scrobble.mediaFileId]
+						?: fetchSong(scrobble.mediaFileId, fetchedSongs)
+					scrobble.toPlayEvent(song)
+				}
+				importedCount += playEventDao.insertServerEvents(events).count { it != -1L }
 			}
-			importedCount += playEventDao.insertEvents(events).count { it != -1L }
 
+			highestServerId = maxOf(highestServerId, scrobbles.maxOf { it.id })
 			start += scrobbles.size
-			if (scrobbles.size < PAGE_SIZE) break
+			if (scrobbles.size < PAGE_SIZE || scrobbles.any { it.id <= lastServerId }) break
 		}
 
+		playEventDao.deleteLocalDuplicatesOfServerEvents()
+		preferenceManager.serverPlayHistorySyncCursor = highestServerId
+		preferenceManager.serverPlayHistorySyncSource = source
 		return importedCount
+	}
+
+	private fun playHistorySyncSource(): String {
+		val username = sessionManager.getCredentials()?.first.orEmpty()
+		return "${sessionManager.primaryUrl().trimEnd('/')}\n$username"
 	}
 
 	private suspend fun fetchSong(

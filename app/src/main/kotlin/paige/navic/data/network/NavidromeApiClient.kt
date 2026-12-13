@@ -71,7 +71,6 @@ class NavidromeApiClient(
 	private var tokenUsername: String? = null
 
 	suspend fun getScrobbles(
-		fromSeconds: Long? = null,
 		start: Int = 0,
 		end: Int = 500
 	): Result<List<NavidromeScrobble>> {
@@ -94,13 +93,13 @@ class NavidromeApiClient(
 				activeToken = login(baseUrl, credentials)
 			}
 
-			var response = requestScrobbles(baseUrl, activeToken, fromSeconds, start, end)
+			var response = requestScrobbles(baseUrl, activeToken, start, end)
 			storeRefreshedToken(response, baseUrl, credentials.first)
 			if (response.status == HttpStatusCode.Unauthorized) {
 				response.bodyAsText()
 				token = null
 				activeToken = login(baseUrl, credentials)
-				response = requestScrobbles(baseUrl, activeToken, fromSeconds, start, end)
+				response = requestScrobbles(baseUrl, activeToken, start, end)
 				storeRefreshedToken(response, baseUrl, credentials.first)
 			}
 
@@ -137,16 +136,14 @@ class NavidromeApiClient(
 	private suspend fun requestScrobbles(
 		baseUrl: String,
 		activeToken: String,
-		fromSeconds: Long?,
 		start: Int,
 		end: Int
 	): HttpResponse = client.get("$baseUrl/api/scrobble") {
 		header(NAVIDROME_AUTH_HEADER, "Bearer $activeToken")
 		parameter("_start", start)
 		parameter("_end", end)
-		parameter("_sort", "submission_time")
-		parameter("_order", "ASC")
-		if (fromSeconds != null) parameter("from", fromSeconds)
+		parameter("_sort", "id")
+		parameter("_order", "DESC")
 	}
 
 	private fun storeRefreshedToken(response: HttpResponse, baseUrl: String, username: String) {

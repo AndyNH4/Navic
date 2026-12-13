@@ -30,6 +30,7 @@ import paige.navic.data.database.dao.PlayEventDao
 import paige.navic.data.database.dao.SongDao
 import paige.navic.data.database.dao.SongPlayAggregate
 import paige.navic.data.database.mapper.toDomainModel
+import paige.navic.domain.manager.PreferenceManager
 import paige.navic.domain.model.DomainArtist
 import paige.navic.domain.model.DomainSong
 import kotlin.time.Clock
@@ -75,7 +76,8 @@ enum class TopRange(val displayName: Int) {
 @OptIn(ExperimentalCoroutinesApi::class)
 class StatisticsViewModel(
 	private val songDao: SongDao,
-	private val playEventDao: PlayEventDao
+	private val playEventDao: PlayEventDao,
+	private val preferenceManager: PreferenceManager
 ) : ViewModel() {
 
 	val topRange: StateFlow<TopRange>
@@ -147,6 +149,7 @@ class StatisticsViewModel(
 
 	fun clearLocalStats() {
 		viewModelScope.launch {
+			preferenceManager.serverPlayHistorySyncCursor = 0L
 			playEventDao.clearAllEvents()
 		}
 	}

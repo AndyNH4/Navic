@@ -13,8 +13,8 @@ import kotlinx.coroutines.launch
 import paige.navic.data.database.dao.PlayEventDao
 import paige.navic.data.database.dao.SongDao
 import paige.navic.data.database.entity.PlayEventEntity
-import kotlin.time.Clock
 import kotlin.time.Duration
+import kotlin.time.Instant
 
 class PlayHistoryManager(
 	private val playEventDao: PlayEventDao,
@@ -22,7 +22,7 @@ class PlayHistoryManager(
 ) {
 	private val scope = CoroutineScope(Dispatchers.IO + SupervisorJob())
 
-	fun recordPlay(songId: String) {
+	fun recordPlay(songId: String, playedAt: Instant) {
 		scope.launch {
 			val song = songDao.getSongById(songId)
 			playEventDao.insertEvent(
@@ -35,7 +35,7 @@ class PlayHistoryManager(
 					albumTitle = song?.albumTitle,
 					coverArtId = song?.coverArtId,
 					duration = song?.duration ?: Duration.ZERO,
-					playedAt = Clock.System.now()
+					playedAt = playedAt
 				)
 			)
 		}

@@ -10,9 +10,9 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import androidx.room3.Transaction
 import kotlinx.coroutines.flow.Flow
 import paige.navic.data.database.entity.PlayEventEntity
-import kotlin.time.Instant
 
 data class DayPlayCount(
 	val day: String,
@@ -53,11 +53,36 @@ interface PlayEventDao {
 	@Insert(onConflict = OnConflictStrategy.IGNORE)
 	suspend fun insertEvents(events: List<PlayEventEntity>): List<Long>
 
+	@Transaction
+	suspend fun insertServerEvents(events: List<PlayEventEntity>): List<Long> {
+		events.forEach { event ->
+			val secondStartMs = event.playedAt.toEpochMilliseconds()
+			deleteLocalEventsInSecond(event.songId, secondStartMs, secondStartMs + 1000L)
+		}
+		return insertEvents(events)
+	}
+
 	@Query(
-		"SELECT playedAt FROM PlayEventEntity WHERE serverId IS NOT NULL " +
-			"ORDER BY serverId DESC LIMIT 1"
+		"""
+		DELETE FROM PlayEventEntity
+		WHERE serverId IS NULL AND songId = :songId
+			AND playedAt >= :fromMs AND playedAt < :toMs
+		"""
 	)
-	suspend fun getLatestServerPlayedAt(): Instant?
+	suspend fun deleteLocalEventsInSecond(songId: String, fromMs: Long, toMs: Long)
+
+	@Query(
+		"""
+		DELETE FROM PlayEventEntity
+		WHERE serverId IS NULL AND EXISTS (
+			SELECT 1 FROM PlayEventEntity AS serverEvent
+			WHERE serverEvent.serverId IS NOT NULL
+				AND serverEvent.songId = PlayEventEntity.songId
+				AND serverEvent.playedAt / 1000 = PlayEventEntity.playedAt / 1000
+		)
+		"""
+	)
+	suspend fun deleteLocalDuplicatesOfServerEvents()
 
 	@Query(
 		"""

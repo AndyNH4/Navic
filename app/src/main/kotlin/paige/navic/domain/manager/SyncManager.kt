@@ -95,6 +95,13 @@ class SyncManager(
 		}
 	}
 
+	suspend fun syncPlayHistory(): Result<Int> = runCatching {
+		syncMutex.withLock {
+			processQueue().getOrThrow()
+			playHistorySyncManager.syncFromServer().getOrThrow()
+		}
+	}
+
 	fun stopPeriodicSync() {
 		syncJob?.cancel()
 		syncState.value = SyncState(isSyncing = false)
@@ -152,9 +159,9 @@ class SyncManager(
 		}
 	}
 
-	private suspend fun processQueue() {
+	private suspend fun processQueue(): Result<Unit> {
 		val actions = syncDao.getPendingActions()
-		if (actions.isEmpty()) return
+		if (actions.isEmpty()) return Result.success(Unit)
 
 		for (action in actions) {
 			try {
@@ -184,8 +191,9 @@ class SyncManager(
 
 			} catch (e: Exception) {
 				Logger.e("SyncManager", "Network failed. Action left in queue.", e)
-				break
+				return Result.failure(e)
 			}
 		}
+		return Result.success(Unit)
 	}
 }

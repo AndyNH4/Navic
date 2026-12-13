@@ -182,4 +182,7 @@ class PreferenceManager(
 
 	var starredAlbumListViewMode by preference(ListViewMode.Grid)
 	var starredArtistListViewMode by preference(ListViewMode.Grid)
+
+	var serverPlayHistorySyncSource by preference("")
+	var serverPlayHistorySyncCursor by preference(0L)
 }
