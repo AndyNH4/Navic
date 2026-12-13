@@ -133,7 +133,7 @@
 
 **v1.1.2 本地构建与验签**：顺序执行 `./gradlew :app:assembleDebug --offline --no-configuration-cache` 和 `./gradlew :app:assembleRelease --offline --no-configuration-cache`，分别耗时 2m8s、5m25s，均 `BUILD SUCCESSFUL`。Release APK 确认为 `com.andy.rezeener`、`1.1.2 (12)`，V2 签名证书 SHA-256 为 `8f294b8adbddad12997d8ebd3ab447f893182ead97e9ca3c75204eb574dad544`，与下载核验的 v1.1.1 正式版证书一致；APK SHA-256 为 `a43fd4c7f64d99d3408cdeddcdb23ad6b6797f8ed50246146b2ed61d470cd233`，大小 17,152,221 字节，ARM64/ARMv7 原生解码库齐全。三种目标语言各 634 个命名资源键一致，`git diff --check` 无错误。Actions 四项签名 secrets 预检均为空，本次按限定回退使用本地验签标准版 APK。
 
-**v1.1.2 发布结果**：标签 CI 初次暴露 FFmpeg submodule 目录冲突和 SDK 初始化问题，已修复并确认对应步骤通过；最终仅在签名 secrets 检查停止，未进入 CI APK 构建，符合本地回退条件。最终标签指向 `bd60cd8d02beaec09ec6d58fc619666a3ca6392b`，本地验签 APK 通过 API 创建草稿、核对单一资产后发布。Release `480115583`（v1.1.2）仅包含 `Rezeener.apk`，`draft=false`、`prerelease=false`；latest 已返回 v1.1.2。公开资产 Range 请求返回 `206`、`Content-Range: bytes 0-1023/17152221`，1024 字节及 `PK` 文件头验证通过。
+**v1.1.2 发布结果**：标签 CI 初次暴露 FFmpeg submodule 目录冲突和 SDK 初始化问题，已修复并确认对应步骤通过；最终仅在签名 secrets 检查停止，未进入 CI APK 构建，符合本地回退条件。最终标签指向 `bd60cd8d02beaec09ec6d58fc619666a3ca6392b`，本地验签 APK 通过 API 创建草稿、核对单一资产后发布。Release `480115583`（v1.1.2）仅包含 `Rezeener.apk`，`draft=false`、`prerelease=false`；latest 已返回 v1.1.2。公开资产 Range 请求返回 `206`、`Content-Range: bytes 0-1023/17152221`，1024 字节及 `PK` 文件头验证通过；随后完整下载公开 APK，SHA-256 与本地验签产物一致，并再次通过 `aapt` 和 `apksigner` 复核。
 
 ### 2.10 OriginOS 系统媒体能力预研
 
