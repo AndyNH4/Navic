@@ -18,6 +18,7 @@ import androidx.compose.ui.graphics.asAndroidBitmap
 import androidx.core.content.FileProvider
 import kotlinx.coroutines.Dispatchers
 import kotlinx.coroutines.withContext
+import paige.navic.R
 import java.io.File
 import java.io.FileOutputStream
 
@@ -27,21 +28,24 @@ class ShareManager(
 	private val dispatcher = Dispatchers.IO
 
 	suspend fun shareImage(bitmap: ImageBitmap, fileName: String) {
+		try {
+			shareImageOrThrow(bitmap, fileName)
+		} catch (e: Exception) {
+			e.printStackTrace()
+		}
+	}
+
+	suspend fun shareImageOrThrow(bitmap: ImageBitmap, fileName: String) {
 		val androidBitmap = bitmap.asAndroidBitmap()
 
 		val imageFolder = File(context.cacheDir, "shared_images")
 		imageFolder.mkdirs()
 		val file = File(imageFolder, fileName)
 
-		try {
-			withContext(dispatcher) {
-				FileOutputStream(file).use { out ->
-					androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
-				}
+		withContext(dispatcher) {
+			FileOutputStream(file).use { out ->
+				androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
 			}
-		} catch (e: Exception) {
-			e.printStackTrace()
-			return
 		}
 
 		val contentUri = FileProvider.getUriForFile(
@@ -55,7 +59,7 @@ class ShareManager(
 			putExtra(Intent.EXTRA_STREAM, contentUri)
 			addFlags(Intent.FLAG_GRANT_READ_URI_PERMISSION)
 		}
-		val chooser = Intent.createChooser(intent, "Share Image")
+		val chooser = Intent.createChooser(intent, context.getString(R.string.action_share))
 		chooser.addFlags(Intent.FLAG_ACTIVITY_NEW_TASK)
 		context.startActivity(chooser)
 	}
@@ -70,9 +74,10 @@ class ShareManager(
 				put(MediaStore.MediaColumns.RELATIVE_PATH, Environment.DIRECTORY_DOWNLOADS)
 			}
 			val uri = resolver.insert(MediaStore.Downloads.EXTERNAL_CONTENT_URI, contentValues)!!
-			val out = resolver.openOutputStream(uri)!!
 			withContext(dispatcher) {
-				androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				resolver.openOutputStream(uri)!!.use { out ->
+					androidBitmap.compress(Bitmap.CompressFormat.PNG, 100, out)
+				}
 			}
 		} else {
 			// older sdks needs file management perms (I don't feel like accounting for that)

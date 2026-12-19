@@ -56,6 +56,14 @@ data class LocalStatsState(
 	val longestStreak: Int = 0
 )
 
+data class YearInReviewPreview(
+	val year: Int,
+	val totalDuration: Duration = Duration.ZERO,
+	val artistName: String? = null,
+	val artistCoverArtId: String? = null,
+	val hasData: Boolean = false
+)
+
 enum class TopRange(val displayName: Int) {
 	Weeks4(R.string.stats_range_4_weeks),
 	Months6(R.string.stats_range_6_months),
@@ -79,6 +87,12 @@ class StatisticsViewModel(
 	private val playEventDao: PlayEventDao,
 	private val preferenceManager: PreferenceManager
 ) : ViewModel() {
+	private val timeZone = TimeZone.currentSystemDefault()
+	private val currentYear = Clock.System.todayIn(timeZone).year
+	private val currentYearStartMs = LocalDate(currentYear, 1, 1)
+		.atStartOfDayIn(timeZone).toEpochMilliseconds()
+	private val nextYearStartMs = LocalDate(currentYear + 1, 1, 1)
+		.atStartOfDayIn(timeZone).toEpochMilliseconds()
 
 	val topRange: StateFlow<TopRange>
 		field = MutableStateFlow(TopRange.Weeks4)
@@ -142,6 +156,24 @@ class StatisticsViewModel(
 		.flatMapLatest { playEventDao.getTotalListeningTimeMs(it.sinceMs()) }
 		.map { (it ?: 0L).milliseconds }
 		.stateIn(viewModelScope, SharingStarted.WhileSubscribed(5000), Duration.ZERO)
+
+	val yearInReviewPreview: StateFlow<YearInReviewPreview> = combine(
+		playEventDao.getYearSummary(currentYearStartMs, nextYearStartMs),
+		playEventDao.getYearTopArtists(currentYearStartMs, nextYearStartMs, limit = 1)
+	) { summary, artists ->
+		val artist = artists.firstOrNull()
+		YearInReviewPreview(
+			year = currentYear,
+			totalDuration = summary.listeningTimeMs.milliseconds,
+			artistName = artist?.artistName,
+			artistCoverArtId = artist?.coverArtId,
+			hasData = summary.playCount > 0
+		)
+	}.stateIn(
+		viewModelScope,
+		SharingStarted.WhileSubscribed(5000),
+		YearInReviewPreview(year = currentYear)
+	)
 
 	fun setTopRange(range: TopRange) {
 		topRange.value = range

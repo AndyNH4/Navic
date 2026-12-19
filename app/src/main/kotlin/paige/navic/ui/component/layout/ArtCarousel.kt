@@ -10,6 +10,7 @@ import androidx.compose.foundation.clickable
 import androidx.compose.foundation.combinedClickable
 import androidx.compose.foundation.interaction.MutableInteractionSource
 import androidx.compose.foundation.layout.Arrangement
+import androidx.compose.foundation.layout.Box
 import androidx.compose.foundation.layout.Column
 import androidx.compose.foundation.layout.PaddingValues
 import androidx.compose.foundation.layout.Row
@@ -20,6 +21,7 @@ import androidx.compose.foundation.layout.width
 import androidx.compose.foundation.lazy.LazyRow
 import androidx.compose.foundation.lazy.items
 import androidx.compose.material3.MaterialTheme
+import androidx.compose.material3.Surface
 import androidx.compose.material3.Text
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.remember
@@ -104,6 +106,7 @@ fun ArtCarouselItem(
 	playCount: Int? = null,
 	duration: Duration? = null,
 	contentDescription: String?,
+	rank: Int? = null,
 	onSelect: () -> Unit = {},
 	onClick: () -> Unit = {}
 ) {
@@ -126,12 +129,29 @@ fun ArtCarouselItem(
 				this.contentDescription = contentDescription ?: title
 			}
 	) {
-		CoverArt(
-			coverArtId = coverArtId,
-			contentDescription = contentDescription,
-			interactionSource = interactionSource,
-			modifier = Modifier.fillMaxWidth()
-		)
+		Box {
+			CoverArt(
+				coverArtId = coverArtId,
+				contentDescription = contentDescription,
+				interactionSource = interactionSource,
+				modifier = Modifier.fillMaxWidth()
+			)
+			if (rank != null) {
+				Surface(
+					modifier = Modifier.align(Alignment.TopStart).padding(8.dp),
+					shape = MaterialTheme.shapes.small,
+					color = MaterialTheme.colorScheme.surface,
+					contentColor = MaterialTheme.colorScheme.onSurface,
+					shadowElevation = 2.dp
+				) {
+					Text(
+						text = rank.toString(),
+						style = MaterialTheme.typography.labelLarge,
+						modifier = Modifier.padding(horizontal = 8.dp, vertical = 4.dp)
+					)
+				}
+			}
+		}
 
 		Text(
 			text = title,

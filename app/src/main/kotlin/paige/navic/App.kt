@@ -140,6 +140,7 @@ import paige.navic.ui.screen.song.SongDetailSheet
 import paige.navic.ui.screen.song.SongListScreen
 import paige.navic.ui.screen.starred.StarredScreen
 import paige.navic.ui.screen.stats.StatisticsScreen
+import paige.navic.ui.screen.stats.yearInReview.YearInReviewScreen
 import paige.navic.ui.theme.NavicTheme
 import paige.navic.ui.util.Material3Transitions
 
@@ -463,6 +464,9 @@ private fun entryProvider(
 
 		entry<Screen.Statistics>(metadata = navtabMetadata) { key ->
 			StatisticsScreen(key.nested)
+		}
+		entry<Screen.YearInReview> {
+			YearInReviewScreen()
 		}
 
 		// settings

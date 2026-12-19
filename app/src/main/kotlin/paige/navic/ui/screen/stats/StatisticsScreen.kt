@@ -90,6 +90,7 @@ import paige.navic.ui.screen.stats.component.StatSummaryCard
 import paige.navic.ui.screen.stats.component.TopArtistItem
 import paige.navic.ui.screen.stats.viewmodel.StatisticsViewModel
 import paige.navic.ui.screen.stats.viewmodel.TopRange
+import paige.navic.ui.screen.stats.yearInReview.component.YearInReviewEntryCard
 import paige.navic.ui.theme.NavicTheme
 import paige.navic.util.toSummaryString
 import kotlin.time.Duration.Companion.milliseconds
@@ -106,6 +107,7 @@ fun StatisticsScreen(
 	val viewModel = koinViewModel<StatisticsViewModel>()
 	val state by viewModel.state.collectAsStateWithLifecycle()
 	val localStats by viewModel.localStats.collectAsStateWithLifecycle()
+	val yearInReviewPreview by viewModel.yearInReviewPreview.collectAsStateWithLifecycle()
 	val topRange by viewModel.topRange.collectAsStateWithLifecycle()
 	val topSongs by viewModel.topSongs.collectAsStateWithLifecycle()
 	val topAlbums by viewModel.topAlbums.collectAsStateWithLifecycle()
@@ -200,6 +202,14 @@ fun StatisticsScreen(
 					columns = GridCells.Fixed(2),
 					horizontalArrangement = Arrangement.spacedBy(8.dp)
 				) {
+					item(span = { GridItemSpan(maxLineSpan) }) {
+						YearInReviewEntryCard(
+							preview = yearInReviewPreview,
+							onClick = { backStack.add(Screen.YearInReview) },
+							modifier = Modifier.padding(start = 16.dp, end = 16.dp, bottom = 8.dp)
+						)
+					}
+
 					item(span = { GridItemSpan(maxLineSpan) }) {
 						val color = MaterialTheme.colorScheme.primary
 						val contentColor = MaterialTheme.colorScheme.onPrimary

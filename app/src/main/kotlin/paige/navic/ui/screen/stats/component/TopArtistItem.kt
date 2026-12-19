@@ -37,6 +37,7 @@ import paige.navic.util.toSummaryString
 fun TopArtistItem(
 	stats: ArtistStats,
 	ratio: Float,
+	rank: Int? = null,
 	onClick: () -> Unit,
 	onLongClick: () -> Unit
 ) {
@@ -59,7 +60,7 @@ fun TopArtistItem(
 			val listenTime = stats.listeningTime.toSummaryString()
 			val plays = pluralStringResource(R.plurals.count_plays, stats.playCount, stats.playCount)
 			Text(
-				text = "$listenTime • $plays",
+				text = if (rank == null) "$listenTime • $plays" else "#$rank • $listenTime • $plays",
 				fontWeight = FontWeight.SemiBold,
 				fontFamily = defaultFont(round = 100f)
 			)

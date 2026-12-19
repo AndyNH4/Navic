@@ -47,6 +47,7 @@ import paige.navic.ui.screen.song.viewmodel.SimilarSongsViewModel
 import paige.navic.ui.screen.song.viewmodel.SongDetailViewModel
 import paige.navic.ui.screen.song.viewmodel.SongListViewModel
 import paige.navic.ui.screen.stats.viewmodel.StatisticsViewModel
+import paige.navic.ui.screen.stats.yearInReview.viewmodel.YearInReviewViewModel
 import paige.navic.ui.screen.tunedin.viewmodel.TunedInViewModel
 import paige.navic.ui.viewmodel.RootViewModel
 
@@ -187,6 +188,7 @@ val viewModelModule = module {
 	viewModelOf(::LyricsPriorityViewModel)
 	viewModelOf(::RootViewModel)
 	viewModelOf(::StatisticsViewModel)
+	viewModelOf(::YearInReviewViewModel)
 	viewModelOf(::TunedInViewModel)
 	viewModelOf(::ChatViewModel)
 }
