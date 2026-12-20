@@ -65,7 +65,7 @@
 | AudioMuse-AI | 通过 Navidrome `sonicSimilarity` 插件获取相似歌曲；新增 Room 本地缓存、离线/请求失败回退、已下载歌曲预取和缓存管理；数据库 v23→v24 有正式 Migration | 需服务端安装/启用插件并完成分析；无缓存离线时显示空态；预取覆盖与插件异常仍需真实服务器回归 |
 | Google Assistant 语音 | App Actions：歌/专辑/艺术家精确匹配才播放，歧义落搜索页 | 语音链路需 Play 商店 Internal Testing 才能完整验证；歌单/流派未覆盖；冷启动 controller 连接有潜在竞态 |
 
-年度总结验证：`:app:assembleDebug --offline --no-configuration-cache` 通过（复用主工作区 wrapper 镜像配置）；英文、简中、繁中 20 个新增资源均通过 XML、键和占位符检查。bbdc Android 11 模拟器覆盖安装保留 107,683 条基准播放事件，后续同步正常新增；实测 Dynamic/Cupertino、手机竖屏/横屏、2026/2025 切换、歌手详情、离线与系统分享。导出 PNG 为 1080×1920、495,270 字节，保存至 MediaStore 成功。空数据、账号切换及真实多服务器历史覆盖仍需后续回归。
+年度总结验证：`:app:assembleDebug --offline --no-configuration-cache` 通过（复用主工作区 wrapper 镜像配置）；英文、简中、繁中 20 个新增资源均通过 XML、键和占位符检查。bbdc Android 11 模拟器覆盖安装保留 107,683 条基准播放事件，后续同步正常新增；实测 Dynamic/Cupertino、手机竖屏/横屏、2026/2025 切换、歌手详情、离线与系统分享。导出 PNG 为 1080×1920、495,270 字节，保存至 MediaStore 成功。v1.2.0 Debug 与 Release 构建均通过；Release 为 `com.andy.rezeener`、`1.2.0 (13)`，17,228,945 字节，SHA-256 `41ded27d199c1ee9d33630ea7cb351242d098c86c4e677bacbae91f6b0d1c0df`，签名证书与官方 v1.1.2 APK 一致，arm64-v8a 与 armeabi-v7a 均含 `libffmpegJNI.so`。模拟器从官方 v1.1.2 覆盖安装后登录、曲库和播放记录保留，实际播放歌曲，关于页显示 1.2.0，更新入口与年度总结正常，未发现 AndroidRuntime 异常。空数据、账号切换及真实多服务器历史覆盖仍需后续回归。
 
 ### 2.5 更新、发布与工程
 
