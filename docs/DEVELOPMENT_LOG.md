@@ -67,6 +67,8 @@
 
 年度总结验证：`:app:assembleDebug --offline --no-configuration-cache` 通过（复用主工作区 wrapper 镜像配置）；英文、简中、繁中 20 个新增资源均通过 XML、键和占位符检查。bbdc Android 11 模拟器覆盖安装保留 107,683 条基准播放事件，后续同步正常新增；实测 Dynamic/Cupertino、手机竖屏/横屏、2026/2025 切换、歌手详情、离线与系统分享。导出 PNG 为 1080×1920、495,270 字节，保存至 MediaStore 成功。v1.2.0 Debug 与 Release 构建均通过；Release 为 `com.andy.rezeener`、`1.2.0 (13)`，17,228,945 字节，SHA-256 `41ded27d199c1ee9d33630ea7cb351242d098c86c4e677bacbae91f6b0d1c0df`，签名证书与官方 v1.1.2 APK 一致，arm64-v8a 与 armeabi-v7a 均含 `libffmpegJNI.so`。模拟器从官方 v1.1.2 覆盖安装后登录、曲库和播放记录保留，实际播放歌曲，关于页显示 1.2.0，更新入口与年度总结正常，未发现 AndroidRuntime 异常。空数据、账号切换及真实多服务器历史覆盖仍需后续回归。
 
+v1.2.0 发布结果：PR #1 已合并，非标签 Debug CI 的 FFmpeg 准备、原生工具安装、Debug 构建和 artifact 上传均成功。标签 CI 仅在签名预检因 `KEYSTORE` 缺失停止，FFmpeg 与原生工具准备成功，未执行 Release 构建或生成草稿；本次按限定回退使用本地已验签 APK。Release `489713439` 已发布，`draft=false`、`prerelease=false`，标签指向 `9e49402a345f962268c782c2865990aab2418014`，仅包含 `Rezeener.apk`。匿名 `releases/latest` 返回 v1.2.0；公开资产 Range 请求返回 `206` 和 `PK` 文件头，完整下载的 SHA-256、应用 ID、版本和证书均与本地验签产物一致。
+
 ### 2.5 更新、发布与工程
 
 | 功能 | 结果 | 遗留风险/注意事项 |
