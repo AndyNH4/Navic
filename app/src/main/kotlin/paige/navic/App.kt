@@ -521,7 +521,7 @@ private fun entryProvider(
 		entry<Screen.Settings.DownloadQuality> {
 			SettingsDownloadQualityScreen()
 		}
-		entry<Screen.Settings.DownloadedSongs> {
+		entry<Screen.Settings.DownloadedSongs>(metadata = detailPane("settings")) {
 			SettingsDownloadedSongsScreen()
 		}
 		entry<Screen.Settings.ImageCache> {
