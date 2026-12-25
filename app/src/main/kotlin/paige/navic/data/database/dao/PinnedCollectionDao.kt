@@ -10,6 +10,7 @@ import androidx.room3.Dao
 import androidx.room3.Insert
 import androidx.room3.OnConflictStrategy
 import androidx.room3.Query
+import kotlinx.coroutines.flow.Flow
 import paige.navic.data.database.entity.PinnedCollectionEntity
 
 @Dao
@@ -22,6 +23,9 @@ interface PinnedCollectionDao {
 
 	@Query("SELECT * FROM PinnedCollectionEntity")
 	suspend fun getPinnedCollections(): List<PinnedCollectionEntity>
+
+	@Query("SELECT * FROM PinnedCollectionEntity")
+	fun observePinnedCollections(): Flow<List<PinnedCollectionEntity>>
 
 	@Query("SELECT EXISTS(SELECT 1 FROM PinnedCollectionEntity WHERE collectionId = :collectionId)")
 	suspend fun isCollectionPinned(collectionId: String): Boolean

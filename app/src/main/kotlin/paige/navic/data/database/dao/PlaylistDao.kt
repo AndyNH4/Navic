@@ -52,6 +52,10 @@ interface PlaylistDao {
 	@Query("SELECT * FROM PlaylistEntity WHERE playlistId = :playlistId LIMIT 1")
 	suspend fun getPlaylistById(playlistId: String): PlaylistWithSongs?
 
+	@Transaction
+	@Query("SELECT * FROM PlaylistEntity WHERE playlistId IN (:ids)")
+	suspend fun getPlaylistsByIds(ids: List<String>): List<PlaylistWithSongs>
+
 	@Query("DELETE FROM PlaylistEntity WHERE playlistId = :playlistId")
 	suspend fun deletePlaylist(playlistId: String)
 
