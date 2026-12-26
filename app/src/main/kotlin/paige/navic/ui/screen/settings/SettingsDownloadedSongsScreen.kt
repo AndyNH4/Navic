@@ -7,6 +7,14 @@
 package paige.navic.ui.screen.settings
 
 import androidx.annotation.StringRes
+import androidx.compose.animation.AnimatedVisibility
+import androidx.compose.animation.core.Spring
+import androidx.compose.animation.core.animateFloatAsState
+import androidx.compose.animation.core.spring
+import androidx.compose.animation.expandVertically
+import androidx.compose.animation.fadeIn
+import androidx.compose.animation.fadeOut
+import androidx.compose.animation.shrinkVertically
 import androidx.compose.foundation.background
 import androidx.compose.foundation.layout.Arrangement
 import androidx.compose.foundation.layout.Box
@@ -50,6 +58,7 @@ import androidx.compose.material3.windowsizeclass.WindowWidthSizeClass
 import androidx.compose.runtime.Composable
 import androidx.compose.runtime.LaunchedEffect
 import androidx.compose.runtime.getValue
+import androidx.compose.runtime.key
 import androidx.compose.runtime.mutableStateOf
 import androidx.compose.runtime.remember
 import androidx.compose.runtime.saveable.rememberSaveable
@@ -89,12 +98,14 @@ import paige.navic.icons.outlined.Download
 import paige.navic.icons.outlined.Folder
 import paige.navic.icons.outlined.KeyboardArrowDown
 import paige.navic.icons.outlined.MoreVert
+import paige.navic.icons.outlined.Note
 import paige.navic.icons.outlined.Offline
 import paige.navic.icons.outlined.Queue
 import paige.navic.icons.outlined.Search
 import paige.navic.shared.MediaPlayerViewModel
 import paige.navic.ui.component.common.ContentUnavailable
 import paige.navic.ui.component.common.CoverArt
+import paige.navic.ui.component.common.MarqueeText
 import paige.navic.ui.component.common.SongRow
 import paige.navic.ui.component.layout.NestedTopBar
 import paige.navic.ui.component.layout.NestedTopBarDefaults
@@ -261,7 +272,7 @@ fun SettingsDownloadedSongsScreen() {
 									val collection = collectionItem.collection
 									val expanded = expandedCollectionId == collection.id
 									item(key = "collection:${collection.id}") {
-										DownloadedCollectionRow(
+										DownloadedCollectionCard(
 											item = collectionItem,
 											expanded = expanded,
 											onToggle = {
@@ -269,29 +280,25 @@ fun SettingsDownloadedSongsScreen() {
 											},
 											onLongClick = { viewModel.selectCollection(collection) },
 											modifier = Modifier.padding(vertical = 4.dp)
-										)
-									}
-									if (expanded) {
-										itemsIndexed(
-											items = displayedCollection.visibleSongs,
-											key = { _, songItem -> "collection:${collection.id}:song:${songItem.song.id}" }
-										) { index, songItem ->
-											DownloadSongRow(
-												item = songItem,
-												playbackItems = displayedCollection.visibleSongs,
-												index = index,
-												viewModel = viewModel,
-												player = player,
-												selectedSong = selectedSong,
-												selectedSongStarred = selectedSongStarred,
-												selectedSongRating = selectedSongRating,
-												isOnline = isOnline,
-												onShare = { shareId = songItem.song.id },
-												modifier = Modifier.background(MaterialTheme.colorScheme.surfaceContainerLow)
-											)
-										}
-										if (collectionItem.isPartial) {
-											item(key = "collection:${collection.id}:download-remaining") {
+										) {
+											displayedCollection.visibleSongs.forEachIndexed { index, songItem ->
+												key(songItem.song.id) {
+													DownloadSongRow(
+														item = songItem,
+														playbackItems = displayedCollection.visibleSongs,
+														index = index,
+														viewModel = viewModel,
+														player = player,
+														selectedSong = selectedSong,
+														selectedSongStarred = selectedSongStarred,
+														selectedSongRating = selectedSongRating,
+														isOnline = isOnline,
+														onShare = { shareId = songItem.song.id },
+														modifier = Modifier.padding(horizontal = 4.dp)
+													)
+												}
+											}
+											if (collectionItem.isPartial) {
 												TextButton(
 													onClick = {
 														viewModel.downloadCollection(collection)
@@ -299,7 +306,9 @@ fun SettingsDownloadedSongsScreen() {
 													},
 													enabled = isOnline &&
 														viewModel.getCollectionDownloadStatus(collection) != DownloadStatus.DOWNLOADING,
-													modifier = Modifier.fillMaxWidth()
+													modifier = Modifier
+														.fillMaxWidth()
+														.padding(horizontal = 8.dp)
 												) {
 													Icon(Icons.Outlined.Download, null)
 													Text(stringResource(R.string.action_download_remaining))
@@ -648,12 +657,13 @@ private fun collectionDisplayName(collection: DomainSongCollection): String {
 }
 
 @Composable
-private fun DownloadedCollectionRow(
+private fun DownloadedCollectionCard(
 	item: DownloadedCollectionItem,
 	expanded: Boolean,
 	onToggle: () -> Unit,
 	onLongClick: () -> Unit,
-	modifier: Modifier = Modifier
+	modifier: Modifier = Modifier,
+	expandedContent: @Composable () -> Unit
 ) {
 	val preferenceManager = koinInject<PreferenceManager>()
 	val collection = item.collection
@@ -670,6 +680,13 @@ private fun DownloadedCollectionRow(
 		is DomainPlaylist -> collection.owner
 		else -> null
 	}
+	val arrowRotation by animateFloatAsState(
+		targetValue = if (expanded) 180f else 0f,
+		animationSpec = spring(
+			dampingRatio = 0.8f,
+			stiffness = Spring.StiffnessMediumLow
+		)
+	)
 	Column(
 		modifier = modifier
 			.fillMaxWidth()
@@ -684,9 +701,7 @@ private fun DownloadedCollectionRow(
 					shape = preferenceManager.coverArtShape.decreasedShape
 				)
 			},
-			content = {
-				Text(text = title, maxLines = 1, overflow = TextOverflow.Ellipsis)
-			},
+			content = { MarqueeText(text = title) },
 			supportingContent = {
 				Column {
 					secondaryText?.let {
@@ -714,15 +729,63 @@ private fun DownloadedCollectionRow(
 					contentDescription = stringResource(
 						if (expanded) R.string.action_collapse else R.string.action_expand
 					),
-					modifier = Modifier.rotate(if (expanded) 180f else 0f)
+					modifier = Modifier.rotate(arrowRotation)
 				)
 			},
 			colors = ListItemDefaults.colors(containerColor = Color.Transparent),
 			onClick = onToggle,
 			onLongClick = onLongClick
 		)
-		if (expanded) {
-			HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+		AnimatedVisibility(
+			visible = expanded,
+			enter = expandVertically(
+				animationSpec = spring(
+					dampingRatio = 0.8f,
+					stiffness = Spring.StiffnessMediumLow
+				),
+				expandFrom = Alignment.Top
+			) + fadeIn(
+				animationSpec = spring(stiffness = Spring.StiffnessMediumLow)
+			),
+			exit = shrinkVertically(
+				animationSpec = spring(
+					dampingRatio = 0.9f,
+					stiffness = Spring.StiffnessMedium
+				),
+				shrinkTowards = Alignment.Top
+			) + fadeOut(
+				animationSpec = spring(stiffness = Spring.StiffnessMedium)
+			)
+		) {
+			Column {
+				HorizontalDivider(color = MaterialTheme.colorScheme.outlineVariant)
+				Column(
+					modifier = Modifier
+						.fillMaxWidth()
+						.padding(start = 12.dp, end = 8.dp, top = 8.dp, bottom = 10.dp)
+						.clip(MaterialTheme.shapes.medium)
+						.background(MaterialTheme.colorScheme.surfaceContainerLow)
+				) {
+					Row(
+						modifier = Modifier.padding(start = 16.dp, top = 10.dp, bottom = 2.dp),
+						horizontalArrangement = Arrangement.spacedBy(8.dp),
+						verticalAlignment = Alignment.CenterVertically
+					) {
+						Icon(
+							imageVector = Icons.Outlined.Note,
+							contentDescription = null,
+							tint = MaterialTheme.colorScheme.primary,
+							modifier = Modifier.size(18.dp)
+						)
+						Text(
+							text = stringResource(R.string.title_songs),
+							style = MaterialTheme.typography.titleSmall,
+							color = MaterialTheme.colorScheme.primary
+						)
+					}
+					expandedContent()
+				}
+			}
 		}
 	}
 }
